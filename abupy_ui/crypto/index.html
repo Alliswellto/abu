@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>数字资产交易台 · ABU 阿布量化</title>
+  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./paper.css">
+  <script type="module" src="./view.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap mast-inner">
+      <div class="brand"><i class="brand-icon" aria-hidden="true"><i></i><i></i><i></i></i><b>ABU</b><span>阿布量化</span></div>
+      <div class="clock">本地时间 <time id="clock">--:--:--</time></div>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="overview-head">
+      <div><h1>数字资产交易台</h1><p class="subtitle"><b id="source-name">OKX</b> 行情 <span>·</span> USDT 计价</p></div>
+      <div class="switch market-switch" role="group" aria-label="交易市场">
+        <button type="button" data-market="spot" aria-pressed="true">现货</button>
+        <button type="button" data-market="perp" aria-pressed="false">永续合约</button>
+      </div>
+    </div>
+    <div class="asset-grid" role="group" aria-label="选择交易对">
+      <button type="button" class="asset-card" data-symbol="BTC" aria-pressed="true">
+        <span class="asset-top"><span class="coin btc" aria-hidden="true">₿</span><span class="symbol">BTC <small>/ USDT</small></span><span class="asset-name">比特币</span></span>
+        <span class="asset-body"><span class="card-price">—</span><canvas class="spark" width="120" height="40" aria-hidden="true"></canvas></span>
+        <span class="asset-bottom"><span class="change">—</span><span>24h 涨跌</span><span class="freshness">等待报价</span></span>
+      </button>
+      <button type="button" class="asset-card" data-symbol="ETH" aria-pressed="false">
+        <span class="asset-top"><span class="coin eth" aria-hidden="true"><i></i></span><span class="symbol">ETH <small>/ USDT</small></span><span class="asset-name">以太坊</span></span>
+        <span class="asset-body"><span class="card-price">—</span><canvas class="spark" width="120" height="40" aria-hidden="true"></canvas></span>
+        <span class="asset-bottom"><span class="change">—</span><span>24h 涨跌</span><span class="freshness">等待报价</span></span>
+      </button>
+    </div>
+    <div class="workspace">
+      <section class="chart-panel" aria-labelledby="chart-title">
+        <header class="chart-head"><div><h2 id="chart-title">BTC / USDT</h2><p id="chart-type">现货走势 · 分钟收盘价</p></div>
+          <div class="switch range-switch" role="group" aria-label="走势时间范围">
+            <button type="button" data-minutes="15" aria-pressed="false">15 分钟</button>
+            <button type="button" data-minutes="60" aria-pressed="true">1 小时</button>
+          </div>
+        </header>
+        <div class="chart-quote"><strong id="chart-price">—</strong><span>USDT</span></div>
+        <div id="chart-area">
+          <canvas id="chart" role="img" aria-label="所选交易对的分钟价格走势图"></canvas>
+          <div id="empty-chart">等待分钟行情</div>
+          <div id="chart-tip" hidden></div>
+        </div>
+        <dl class="chart-stats"><div><dt>区间高点</dt><dd id="high">—</dd></div><div><dt>区间低点</dt><dd id="low">—</dd></div><div><dt>最新报价时间</dt><dd id="updated">—</dd></div></dl>
+        <footer class="chart-footer"><span class="status" id="status" role="status">正在连接行情</span>
+          <a id="trade-link" href="https://www.okx.com/trade-spot/btc-usdt" target="_blank" rel="noopener noreferrer">前往 OKX 交易 ↗</a>
+        </footer>
+      </section>
+      <aside class="order-area">
+        <div class="switch execution-switch" role="group" aria-label="交易账户">
+          <button type="button" data-mode="live" aria-pressed="true">实盘交易</button>
+          <button type="button" data-mode="paper" aria-pressed="false">模拟交易</button>
+        </div>
+        <section id="live" aria-labelledby="live-title">
+          <header class="ticket-head"><h2 id="live-title">限价委托</h2><span id="live-pair"></span></header>
+          <form id="live-form" autocomplete="off">
+            <label for="live-venue">交易所</label>
+            <select id="live-venue"><option value="okx">OKX</option><option value="binance">Binance</option></select>
+            <div id="live-actions" role="group" aria-label="委托方向"></div>
+            <label for="live-price">限价</label>
+            <div class="qty-box"><input id="live-price" required inputmode="decimal" placeholder="输入价格" maxlength="40"><b>USDT</b></div>
+            <label for="live-quantity">数量</label>
+            <div class="qty-box"><input id="live-quantity" required inputmode="decimal" placeholder="输入数量" maxlength="40"><b id="live-unit"></b></div>
+            <p class="ticket-note" id="live-terms"></p>
+            <button id="live-preview" type="submit" disabled>预览实盘委托</button>
+          </form>
+          <div id="live-setup" hidden><b id="live-setup-venue"></b> · 在项目目录运行<code id="live-command"></code><span>按终端提示配置后，打开新服务地址。</span></div>
+          <p id="live-connection" role="status"></p>
+          <div id="live-pending" hidden><p id="live-pending-label"></p><button type="button" id="live-query">查询原委托</button> <button type="button" id="live-retry">预览并重试原委托</button> <button type="button" id="live-dismiss">已核对，关闭待确认提示</button></div>
+          <p id="live-message" role="status"></p>
+          <div class="exchange-links"><span>交易所下单</span><a id="okx-link" target="_blank" rel="noopener noreferrer">OKX ↗</a><a id="binance-link" target="_blank" rel="noopener noreferrer">Binance ↗</a></div>
+          <details class="ticket-history" open><summary>最近实盘委托</summary><ol id="live-orders"></ol></details>
+          <dialog id="live-dialog" aria-labelledby="confirm-title"><h2 id="confirm-title">确认实盘限价委托</h2>
+            <dl id="live-review"></dl><p class="ticket-note">确认后将向交易所的真实账户提交委托。</p>
+            <div class="dialog-actions"><button type="button" id="live-cancel" autofocus>返回</button><button type="button" id="live-confirm">确认并提交实盘委托</button></div>
+          </dialog>
+        </section>
+        <section id="paper" aria-label="模拟交易" hidden></section>
+      </aside>
+    </div>
+    <noscript>请启用 JavaScript 以查看实时行情并使用交易面板。</noscript>
+  </main>
+</body>
+</html>
