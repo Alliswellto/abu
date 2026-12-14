@@ -31,6 +31,7 @@ def main():
     with create_server(args.port, feed, Account(args.db)) as server:
         print(f"ABU 数字资产交易台 http://127.0.0.1:{server.server_port}", flush=True)
         feed.start()
+        server.start_forward()
         try:
             server.serve_forever()
         except KeyboardInterrupt:

@@ -16,7 +16,7 @@ function init() {
   root.innerHTML = `
     <header class="ticket-head"><h2>模拟交易</h2><span id="ticket-pair"></span></header>
     <form id="ticket-form">
-      <div id="ticket-actions" role="group" aria-label="交易方向"></div>
+      <div id="ticket-entry"><div id="ticket-actions" role="group" aria-label="交易方向"></div>
       <label for="ticket-qty">数量</label>
       <div class="qty-box"><input id="ticket-qty" placeholder="0.00" inputmode="decimal"
         autocomplete="off" required maxlength="21" pattern="[0-9]{1,12}([.][0-9]{1,8})?">
@@ -24,7 +24,7 @@ function init() {
       <dl class="ticket-values"><div><dt id="ticket-estimate-label">预估金额</dt><dd id="ticket-estimate"></dd></div>
         <div><dt>可用模拟资金</dt><dd id="ticket-cash">—</dd></div>
         <div><dt id="ticket-held-label"></dt><dd id="ticket-held">—</dd></div></dl>
-      <button id="ticket-submit" type="submit" disabled></button>
+      <button id="ticket-submit" type="submit" disabled></button></div>
       <p id="ticket-pending" role="status" hidden></p>
       <button id="ticket-retry" type="button" hidden>重试此笔模拟订单</button>
       <p id="ticket-message" role="status"></p>
@@ -43,10 +43,10 @@ function init() {
   quantity.addEventListener("input", () => { say(""); update(); });
   form.addEventListener("submit", submit);
   field("retry").addEventListener("click", () => {
-    if (pending && !busy) sendOrder(pending);
+    if (current?.tradable && !root.hidden && pending && !busy) sendOrder(pending);
   });
   loadAccount();
-  setInterval(() => { if (!document.hidden && !busy) loadAccount(); }, 15000);
+  setInterval(() => { if (!document.hidden && !busy && root.offsetWidth) loadAccount(); }, 15000);
 }
 
 async function loadAccount() {
@@ -96,8 +96,10 @@ function update() {
   field("estimate").textContent = fresh && amount > 0 ? money.format(amount * quote.price) + " USDT" : "—";
   const submitButton = field("submit");
   submitButton.textContent = busy ? "正在提交…" : "模拟" + names[action] + " " + symbol;
-  submitButton.disabled = busy || !!pending || !account || !fresh || !quantity.validity.valid || !(amount > 0);
-  field("retry").hidden = !pending || busy;
+  field("entry").hidden = !current.tradable;
+  field("note").hidden = !current.tradable;
+  submitButton.disabled = !current.tradable || busy || !!pending || !account || !fresh || !quantity.validity.valid || !(amount > 0);
+  field("retry").hidden = !current.tradable || !pending || busy;
   field("pending").hidden = !pending || busy;
   if (pending) {
     field("pending").textContent = `上笔模拟订单待确认 · ${names[pending.action]} ${pending.quantity} ${pending.symbol}`;
@@ -122,7 +124,7 @@ function finishOrder(fill) {
 
 function submit(event) {
   event.preventDefault();
-  if (busy || pending || field("submit").disabled) return;
+  if (!current.tradable || root.hidden || busy || pending || field("submit").disabled) return;
   const {market, symbol} = current;
   const order = {id: crypto.randomUUID(), market, symbol, action, quantity: quantity.value};
   try {

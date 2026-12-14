@@ -1,0 +1,415 @@
+{
+  "study": "dual90-2026-10-11",
+  "scope": [
+    "BTC",
+    "okx",
+    "perp",
+    "5m"
+  ],
+  "asOf": "2026-10-11",
+  "target": 90.0,
+  "directions": {
+    "long": {
+      "policy": {
+        "kind": "score",
+        "threshold": 0
+      },
+      "selection": {
+        "trades": 160,
+        "wins": 29,
+        "netPnl": -325.7005379112794,
+        "equity": 374.2994620887206,
+        "maxDrawdownPct": 46.56771592517694,
+        "profitFactor": 0.16506249350853183,
+        "grossProfit": 64.38918183304202,
+        "grossLoss": 390.0897197443212,
+        "avgWin": 2.220316614932483,
+        "avgLoss": 2.977784120185658,
+        "fees": 166.6684823304195,
+        "winRate": 18.125,
+        "lower95": 13.659302480707883
+      },
+      "trainingTrades": 179,
+      "comparisons": [
+        {
+          "rule": "规则至少 0 分",
+          "metrics": {
+            "trades": 160,
+            "wins": 29,
+            "netPnl": -325.7005379112794,
+            "equity": 374.2994620887206,
+            "maxDrawdownPct": 46.56771592517694,
+            "profitFactor": 0.16506249350853183,
+            "grossProfit": 64.38918183304202,
+            "grossLoss": 390.0897197443212,
+            "avgWin": 2.220316614932483,
+            "avgLoss": 2.977784120185658,
+            "fees": 166.6684823304195,
+            "winRate": 18.125,
+            "lower95": 13.659302480707883
+          }
+        },
+        {
+          "rule": "规则至少 1 分",
+          "metrics": {
+            "trades": 156,
+            "wins": 28,
+            "netPnl": -318.64997825007293,
+            "equity": 381.35002174992707,
+            "maxDrawdownPct": 45.56122902134384,
+            "profitFactor": 0.16765968761235597,
+            "grossProfit": 64.1861928540232,
+            "grossLoss": 382.8361711040961,
+            "avgWin": 2.2923640305008286,
+            "avgLoss": 2.9909075867507506,
+            "fees": 163.11461638902003,
+            "winRate": 17.94871794871795,
+            "lower95": 13.454800588082666
+          }
+        },
+        {
+          "rule": "规则至少 2 分",
+          "metrics": {
+            "trades": 131,
+            "wins": 21,
+            "netPnl": -287.8919747469811,
+            "equity": 412.1080252530189,
+            "maxDrawdownPct": 41.17043889949736,
+            "profitFactor": 0.16673197396002717,
+            "grossProfit": 57.60547115306193,
+            "grossLoss": 345.4974459000434,
+            "avgWin": 2.74311767395533,
+            "avgLoss": 3.140885871818576,
+            "fees": 141.39556898905633,
+            "winRate": 16.030534351145036,
+            "lower95": 11.453838910758837
+          }
+        },
+        {
+          "rule": "规则至少 3 分",
+          "metrics": {
+            "trades": 52,
+            "wins": 4,
+            "netPnl": -157.68052967064352,
+            "equity": 542.3194703293565,
+            "maxDrawdownPct": 22.525789952949076,
+            "profitFactor": 0.04703658361429709,
+            "grossProfit": 7.782831209123774,
+            "grossLoss": 165.46336087976698,
+            "avgWin": 1.9457078022809435,
+            "avgLoss": 3.4471533516618122,
+            "fees": 63.655207950686965,
+            "winRate": 7.6923076923076925,
+            "lower95": 3.5001829178155504
+          }
+        },
+        {
+          "rule": "逻辑回归评分 ≥ 60%",
+          "metrics": {
+            "trades": 2,
+            "wins": 1,
+            "netPnl": 3.888150386045595,
+            "equity": 703.8881503860456,
+            "maxDrawdownPct": 0.5683092681626002,
+            "profitFactor": 3.2895458994918263,
+            "grossProfit": 5.586369402711031,
+            "grossLoss": 1.6982190166654982,
+            "avgWin": 5.586369402711031,
+            "avgLoss": 1.6982190166654982,
+            "fees": 2.815067592409447,
+            "winRate": 50.0,
+            "lower95": 12.086631942227365
+          }
+        },
+        {
+          "rule": "逻辑回归评分 ≥ 75%",
+          "metrics": {
+            "trades": 1,
+            "wins": 1,
+            "netPnl": 5.586369402711057,
+            "equity": 705.5863694027111,
+            "maxDrawdownPct": 0.2812722635323557,
+            "profitFactor": null,
+            "grossProfit": 5.586369402711031,
+            "grossLoss": 0.0,
+            "avgWin": 5.586369402711031,
+            "avgLoss": null,
+            "fees": 1.4055933613654754,
+            "winRate": 100.0,
+            "lower95": 26.986594878405413
+          }
+        },
+        {
+          "rule": "逻辑回归评分 ≥ 90%",
+          "metrics": {
+            "trades": 1,
+            "wins": 1,
+            "netPnl": 5.586369402711057,
+            "equity": 705.5863694027111,
+            "maxDrawdownPct": 0.2812722635323557,
+            "profitFactor": null,
+            "grossProfit": 5.586369402711031,
+            "grossLoss": 0.0,
+            "avgWin": 5.586369402711031,
+            "avgLoss": null,
+            "fees": 1.4055933613654754,
+            "winRate": 100.0,
+            "lower95": 26.986594878405413
+          }
+        }
+      ],
+      "calibration": {
+        "trades": 186,
+        "wins": 30,
+        "netPnl": -316.7202083934063,
+        "equity": 383.2797916065937,
+        "maxDrawdownPct": 45.83428672498881,
+        "profitFactor": 0.18774566858836697,
+        "grossProfit": 73.20717782683332,
+        "grossLoss": 389.92738622023984,
+        "avgWin": 2.440239260894444,
+        "avgLoss": 2.4995345270528193,
+        "fees": 195.67235965114213,
+        "winRate": 16.129032258064516,
+        "lower95": 12.183984081795327
+      },
+      "validation": {
+        "trades": 446,
+        "wins": 84,
+        "netPnl": -514.7436091508694,
+        "equity": 185.2563908491306,
+        "maxDrawdownPct": 73.53480130726706,
+        "profitFactor": 0.20753770656969064,
+        "grossProfit": 134.80604566325817,
+        "grossLoss": 649.5496548141272,
+        "avgWin": 1.6048338769435497,
+        "avgLoss": 1.7943360630224507,
+        "fees": 348.74991225295327,
+        "winRate": 18.83408071748879,
+        "lower95": 15.980163615447127
+      },
+      "portfolioPassed": false,
+      "portfolioSide": {
+        "trades": 0,
+        "wins": 0,
+        "netPnl": 0,
+        "grossProfit": 0,
+        "grossLoss": 0,
+        "maxDrawdownPct": 0.0,
+        "winRate": null,
+        "lower95": null
+      },
+      "passed": false,
+      "reason": "观望 · 筛选期、校验期、最终检验未达到放行门槛。"
+    },
+    "short": {
+      "policy": {
+        "kind": "score",
+        "threshold": 2
+      },
+      "selection": {
+        "trades": 174,
+        "wins": 59,
+        "netPnl": -250.367463783412,
+        "equity": 449.632536216588,
+        "maxDrawdownPct": 36.494622770102545,
+        "profitFactor": 0.4363545157066249,
+        "grossProfit": 193.82568733761585,
+        "grossLoss": 444.19315112102805,
+        "avgWin": 3.285181141315523,
+        "avgLoss": 3.8625491401828524,
+        "fees": 207.50819345512124,
+        "winRate": 33.90804597701149,
+        "lower95": 28.291541229474394
+      },
+      "trainingTrades": 168,
+      "comparisons": [
+        {
+          "rule": "规则至少 0 分",
+          "metrics": {
+            "trades": 224,
+            "wins": 70,
+            "netPnl": -321.60763640602175,
+            "equity": 378.39236359397825,
+            "maxDrawdownPct": 46.487956928458026,
+            "profitFactor": 0.41298300862877885,
+            "grossProfit": 226.2600422701508,
+            "grossLoss": 547.8676786761725,
+            "avgWin": 3.2322863181450114,
+            "avgLoss": 3.5575823290660553,
+            "fees": 247.09012712518512,
+            "winRate": 31.25,
+            "lower95": 26.405245414455518
+          }
+        },
+        {
+          "rule": "规则至少 1 分",
+          "metrics": {
+            "trades": 218,
+            "wins": 64,
+            "netPnl": -334.7634732820961,
+            "equity": 365.2365267179039,
+            "maxDrawdownPct": 48.34844825251146,
+            "profitFactor": 0.38174805016483376,
+            "grossProfit": 206.70424610212612,
+            "grossLoss": 541.467719384222,
+            "avgWin": 3.2297538453457206,
+            "avgLoss": 3.5160241518455977,
+            "fees": 234.54858222375148,
+            "winRate": 29.357798165137616,
+            "lower95": 24.5623619939798
+          }
+        },
+        {
+          "rule": "规则至少 2 分",
+          "metrics": {
+            "trades": 174,
+            "wins": 59,
+            "netPnl": -250.367463783412,
+            "equity": 449.632536216588,
+            "maxDrawdownPct": 36.494622770102545,
+            "profitFactor": 0.4363545157066249,
+            "grossProfit": 193.82568733761585,
+            "grossLoss": 444.19315112102805,
+            "avgWin": 3.285181141315523,
+            "avgLoss": 3.8625491401828524,
+            "fees": 207.50819345512124,
+            "winRate": 33.90804597701149,
+            "lower95": 28.291541229474394
+          }
+        },
+        {
+          "rule": "规则至少 3 分",
+          "metrics": {
+            "trades": 80,
+            "wins": 27,
+            "netPnl": -119.18607827932124,
+            "equity": 580.8139217206788,
+            "maxDrawdownPct": 21.804430373317118,
+            "profitFactor": 0.4583471739591449,
+            "grossProfit": 100.85538102681271,
+            "grossLoss": 220.041459306134,
+            "avgWin": 3.7353844824745446,
+            "avgLoss": 4.151725647285547,
+            "fees": 105.98748958657816,
+            "winRate": 33.75,
+            "lower95": 25.712646058026856
+          }
+        },
+        {
+          "rule": "逻辑回归评分 ≥ 60%",
+          "metrics": {
+            "trades": 0,
+            "wins": 0,
+            "netPnl": 0.0,
+            "equity": 700.0,
+            "maxDrawdownPct": 0.0,
+            "profitFactor": null,
+            "grossProfit": 0.0,
+            "grossLoss": 0.0,
+            "avgWin": null,
+            "avgLoss": null,
+            "fees": 0.0,
+            "winRate": null,
+            "lower95": null
+          }
+        },
+        {
+          "rule": "逻辑回归评分 ≥ 75%",
+          "metrics": {
+            "trades": 0,
+            "wins": 0,
+            "netPnl": 0.0,
+            "equity": 700.0,
+            "maxDrawdownPct": 0.0,
+            "profitFactor": null,
+            "grossProfit": 0.0,
+            "grossLoss": 0.0,
+            "avgWin": null,
+            "avgLoss": null,
+            "fees": 0.0,
+            "winRate": null,
+            "lower95": null
+          }
+        },
+        {
+          "rule": "逻辑回归评分 ≥ 90%",
+          "metrics": {
+            "trades": 0,
+            "wins": 0,
+            "netPnl": 0.0,
+            "equity": 700.0,
+            "maxDrawdownPct": 0.0,
+            "profitFactor": null,
+            "grossProfit": 0.0,
+            "grossLoss": 0.0,
+            "avgWin": null,
+            "avgLoss": null,
+            "fees": 0.0,
+            "winRate": null,
+            "lower95": null
+          }
+        }
+      ],
+      "calibration": {
+        "trades": 127,
+        "wins": 20,
+        "netPnl": -235.12248970881978,
+        "equity": 464.8775102911802,
+        "maxDrawdownPct": 34.214509504947166,
+        "profitFactor": 0.20158371561279734,
+        "grossProfit": 59.36360020013043,
+        "grossLoss": 294.4860899089499,
+        "avgWin": 2.968180010006521,
+        "avgLoss": 2.7522064477471955,
+        "fees": 147.87792884187888,
+        "winRate": 15.748031496062993,
+        "lower95": 11.153411149718318
+      },
+      "validation": {
+        "trades": 305,
+        "wins": 50,
+        "netPnl": -463.26697589672597,
+        "equity": 236.73302410327406,
+        "maxDrawdownPct": 66.2916867641976,
+        "profitFactor": 0.11824403955207813,
+        "grossProfit": 62.12439844838387,
+        "grossLoss": 525.39137434511,
+        "avgWin": 1.2424879689676773,
+        "avgLoss": 2.060358330765137,
+        "fees": 264.99027821561253,
+        "winRate": 16.39344262295082,
+        "lower95": 13.204898184614624
+      },
+      "portfolioPassed": false,
+      "portfolioSide": {
+        "trades": 0,
+        "wins": 0,
+        "netPnl": 0,
+        "grossProfit": 0,
+        "grossLoss": 0,
+        "maxDrawdownPct": 0.0,
+        "winRate": null,
+        "lower95": null
+      },
+      "passed": false,
+      "reason": "观望 · 筛选期、校验期、最终检验未达到放行门槛。"
+    }
+  },
+  "shared": {
+    "trades": 0,
+    "wins": 0,
+    "netPnl": 0.0,
+    "equity": 700.0,
+    "maxDrawdownPct": 0.0,
+    "profitFactor": null,
+    "grossProfit": 0.0,
+    "grossLoss": 0.0,
+    "avgWin": null,
+    "avgLoss": null,
+    "fees": 0.0
+  },
+  "minuteCount": 234720,
+  "dataHash": "0c680e3e9eaf67157a216abd0d173706dff1e8babe95a9e2ae6f3f8649fc3dd3",
+  "ruleHash": "20265081612df8b66a143a207e15ac151c1c091d3d5bc719557ca43c908effd0"
+}

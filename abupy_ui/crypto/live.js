@@ -42,10 +42,12 @@ function draft() {
 function sync() {
   const o = draft();
   const ready = available?.[venue] === true;
+  byId('form').hidden = !current.tradable;
+  byId('title').textContent = current.tradable ? '限价委托' : '交易账户';
   byId('unit').textContent = unit(o);
   byId('pair').textContent = o.symbol + ' · ' + marketNames[o.market];
-  byId('preview').disabled = busy || !!pending || !ready || !positive(o.price) || !positive(o.quantity);
-  byId('setup').hidden = !available || ready;
+  byId('preview').disabled = !current.tradable || busy || !!pending || !ready || !positive(o.price) || !positive(o.quantity);
+  byId('setup').hidden = !current.tradable || !available || ready;
   byId('setup-venue').textContent = venues[venue] + ' 尚未配置';
   byId('command').textContent = 'python3 -m abupy_ui.crypto --connect ' + venue + ' --port 8878';
   byId('pending').hidden = !pending;
@@ -55,11 +57,12 @@ function sync() {
   }
   byId('query').disabled = busy;
   byId('dismiss').disabled = busy;
-  byId('retry').disabled = busy || !available?.[pending?.venue];
+  byId('retry').disabled = !current.tradable || busy || !available?.[pending?.venue];
   for (const button of byId('actions').children) button.setAttribute('aria-pressed', String(button.value === action));
 }
 
 function setSelection() {
+  if (byId('dialog').open) byId('dialog').close();
   action = actions[current.market][0];
   byId('price').value = '';
   byId('quantity').value = '';
@@ -147,7 +150,7 @@ async function lookup(id) {
 }
 
 function review(order) {
-  if (busy || !available?.[order.venue]) return;
+  if (!current.tradable || document.getElementById('live').hidden || busy || !available?.[order.venue]) return;
   reviewed = order;
   const rows = [
     ['交易所', venues[order.venue]], ['交易对', order.symbol + '/USDT · ' + marketNames[order.market]],
@@ -168,7 +171,7 @@ function review(order) {
 }
 
 async function confirm() {
-  if (busy || !reviewed || !byId('dialog').open) return;
+  if (!current.tradable || document.getElementById('live').hidden || busy || !reviewed || !byId('dialog').open) return;
   const o = { ...reviewed, id: reviewed.id || crypto.randomUUID(), confirmed: true };
   reviewed = null;
   byId('dialog').close();
@@ -205,6 +208,13 @@ async function confirm() {
 function initialize() {
   try { pending = JSON.parse(sessionStorage.getItem(storageKey)); } catch { pending = null; }
   byId('venue').addEventListener('change', () => { venue = byId('venue').value; setSelection(); });
+  byId('use-price').addEventListener('click', () => {
+    if (!current.tradable || current.state !== 'live' || Date.now() - current.quote.ts > 60000) return;
+    const price = String(current.quote.price);
+    if (!positive(price)) return;
+    byId('price').value = price;
+    sync();
+  });
   byId('form').addEventListener('input', sync);
   byId('form').addEventListener('submit', e => { e.preventDefault(); if (!byId('preview').disabled) review(draft()); });
   byId('confirm').addEventListener('click', confirm);
@@ -223,15 +233,17 @@ function initialize() {
     sync();
   });
   refresh();
-  setInterval(() => { if (!document.hidden && !busy && !document.getElementById('live').hidden) refresh(); }, 15000);
+  setInterval(() => { if (!document.hidden && !busy && document.getElementById('live').offsetWidth) refresh(); }, 15000);
 }
 
 export function renderLive(selection) {
   const initial = !current;
-  const changed = initial || selection.market !== current.market || selection.symbol !== current.symbol;
+  const changed = initial || selection.market !== current.market || selection.symbol !== current.symbol ||
+    selection.tradable !== current.tradable;
   current = selection;
   if (initial) initialize();
   if (changed) setSelection();
+  byId('use-price').disabled = selection.state !== 'live' || !selection.tradable;
   const note = selection.state === 'live' ? '' : venues[byId('venue').value] + ' 当前缺少实时报价，可手动输入限价。';
   byId('terms').textContent = note + terms({ ...selection, venue: byId('venue').value }) + '。';
 }

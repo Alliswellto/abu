@@ -1,4 +1,4 @@
-"""Shared Gate BTC/ETH quotes and one-minute closing prices, in USDT."""
+"""Shared Gate quotes and one-minute closing prices, in USDT."""
 import copy
 import json
 import logging
@@ -16,11 +16,13 @@ except ImportError:  # The HTTP fallback uses only the standard library.
 
 
 LOG = logging.getLogger(__name__)
-COINS = ("BTC", "ETH")
+COINS = ("BTC", "ETH", "SOL", "XRP", "DOGE", "ADA")
+GATE_PAIRS = {coin + "_USDT": coin for coin in COINS}
 PREFIX = {"spot": "spot", "perp": "futures/usdt"}
 SOCKETS = {"spot": "wss://api.gateio.ws/ws/v4/", "perp": "wss://fx-ws.gateio.ws/v4/ws/usdt"}
 CHANNEL = {"spot": "spot.tickers", "perp": "futures.tickers"}
 MINUTE = 60000
+CLOSED_COUNT = 80
 
 
 def _get(path, params):
@@ -67,10 +69,11 @@ class MarketFeed:
         self._started = False
         self._threads = []
         self._sockets = set()
-        self._state = {market: {coin: {"price": None, "ts": None, "open": None, "points": []}
+        self._state = {market: {coin: {"price": None, "ts": None, "open": None, "points": [], "closed": []}
                                  for coin in COINS} for market in PREFIX}
         self._bars = {(market, coin): {} for market in PREFIX for coin in COINS}
         self._last_stream = {}
+        self._closed_version = {}
 
     def snapshot(self):
         with self._updates:
@@ -81,6 +84,35 @@ class MarketFeed:
             self._updates.wait_for(lambda: self._version != version or self._stop.is_set(), timeout)
             return self.snapshot()
 
+    def quote(self, market, coin):
+        with self._updates:
+            return copy.deepcopy(self._state.get(market, {}).get(coin))
+
+    def wait_event(self, previous, timeout=12, compact=False):
+        """Coalesce tick bursts *before* copying data. Each reconnect gets a new initial frame."""
+        if previous is not None:
+            with self._updates:
+                changed = self._updates.wait_for(
+                    lambda: previous != self._version or self._stop.is_set(), timeout
+                )
+            if not changed:
+                return previous, None
+            self._stop.wait(0.25)
+        with self._updates:
+            if self._stop.is_set():
+                return None, None
+            if not compact:
+                return self.snapshot()
+            data = {}
+            for market, quotes in self._state.items():
+                data[market] = {}
+                for coin, q in quotes.items():
+                    item = {"price": q["price"], "open": q["open"], "ts": q["ts"]}
+                    if previous is None or self._closed_version.get((market, coin), 0) > previous:
+                        item["closed"] = [row[:] for row in q["closed"][-60:]]
+                    data[market][coin] = item
+            return self._version, data
+
     def _publish(self):
         self._version += 1
         self._updates.notify_all()
@@ -89,7 +121,7 @@ class MarketFeed:
         """With the state lock held, merge closes by minute and exchange observation time."""
         bars = self._bars[market, coin]
         for minute, observed, close in samples:
-            if minute not in bars or observed >= bars[minute][0]:
+            if minute not in bars or observed > bars[minute][0]:
                 bars[minute] = (observed, close)
         if not bars:
             return False
@@ -108,24 +140,50 @@ class MarketFeed:
         samples = []
         for row in rows:
             try:
-                seconds, close = (row[0], row[2]) if market == "spot" else (row["t"], row["c"])
-                minute = int(seconds) * 1000
-                if minute % MINUTE == 0 and 0 < minute <= stamp:
-                    samples.append((minute, min(stamp, minute + MINUTE - 1), _positive(close)))
+                if market == "spot":
+                    seconds, close = row[0], row[2]
+                    finished = len(row) >= 7 and row[-1] in (True, "true")
+                else:
+                    seconds, close = row["t"], row["c"]
+                    # Gate's futures REST candles normally omit the closure flag.
+                    finished = row.get("w", True) in (True, "true")
+                samples.append((int(seconds) * 1000, _positive(close), finished))
             except (IndexError, KeyError, TypeError, ValueError, OverflowError):
                 continue
-        self._store_bars(market, coin, samples)
+        self._store_bars(market, coin, samples, stamp)
 
-    def _store_bars(self, market, coin, samples):
+    def _store_bars(self, market, coin, samples, stamp):
+        """Publish each finalized historical close once, independently of the ticker."""
+        if stamp > time.time() * 1000 + 5000:
+            return
         with self._updates:
-            if self._merge(market, coin, samples):
+            quote = self._state[market][coin]
+            closed = dict(quote["closed"])
+            observations = []
+            for minute, price, finished in samples:
+                if minute <= 0 or minute > stamp or minute % MINUTE:
+                    continue
+                end = minute + MINUTE
+                if finished and end <= stamp:
+                    closed.setdefault(minute, price)
+                if minute in closed:
+                    observations.append((minute, end, closed[minute]))
+                else:
+                    observations.append((minute, min(stamp, end - 1), price))
+            recent = [[minute, closed[minute]] for minute in sorted(closed)[-CLOSED_COUNT:]]
+            points_changed = self._merge(market, coin, observations)
+            history_changed = recent != quote["closed"]
+            if history_changed:
+                quote["closed"] = recent
+                self._closed_version[market, coin] = self._version + 1
+            if points_changed or history_changed:
                 self._publish()
 
     def _ticker(self, market, row, stamp, stream):
         pair = row["currency_pair" if market == "spot" else "contract"]
-        if pair not in ("BTC_USDT", "ETH_USDT"):
+        coin = GATE_PAIRS.get(pair)
+        if not coin:
             return
-        coin = pair.split("_", 1)[0]
         price = _positive(row["last"])
         stamp = int(row.get("t") or row.get("cur_time") or stamp)
         opening = None
@@ -172,7 +230,7 @@ class MarketFeed:
             except (OSError, TypeError, KeyError, ValueError, OverflowError) as error:
                 LOG.debug("Gate ticker %s %s: %s", market, coin, error)
         if history and not self._stop.is_set():
-            rows, stamp = _get(PREFIX[market] + "/candlesticks", dict(params, interval="1m", limit=60))
+            rows, stamp = _get(PREFIX[market] + "/candlesticks", dict(params, interval="1m", limit=CLOSED_COUNT + 1))
             self._history(market, coin, rows, stamp)
 
     def _snapshot_due(self, market, coin):
@@ -181,13 +239,21 @@ class MarketFeed:
             return time.monotonic() - last_stream >= 5
 
     def _poll(self, market, coin):
-        next_history = 0
+        # Spread requests and allow the venue a few seconds to confirm each close.
+        offset = 2 + COINS.index(coin)
+        target = None
         while not self._stop.is_set():
-            history = time.monotonic() >= next_history
+            expected = (int((time.time() - offset) // 60) - 1) * MINUTE
+            if target != expected:
+                target, attempts = expected, 0
+            with self._updates:
+                closed = self._state[market][coin]["closed"]
+                history = attempts < 3 and (not closed or closed[-1][0] < target)
+            if history:
+                # Retry a delayed close on the next poll, at most twice per minute.
+                attempts += 1
             try:
                 self._refresh(market, coin, history)
-                if history:
-                    next_history = time.monotonic() + 60
             except Exception as error:
                 LOG.debug("Market snapshot %s %s: %s", market, coin, error)
             self._stop.wait(3)

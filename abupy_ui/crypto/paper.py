@@ -8,13 +8,14 @@ from contextlib import closing
 from decimal import Decimal
 from uuid import UUID
 
+TRADE_SYMBOLS = ("BTC", "ETH")
 ACTIONS = {"spot": ("buy", "sell"),
            "perp": ("open_long", "close_long", "open_short", "close_short")}
 
 
 def validated_order(order):
     market, symbol, action, quantity = (order.get(k) for k in ("market", "symbol", "action", "quantity"))
-    if market not in ("spot", "perp") or symbol not in ("BTC", "ETH") or action not in ACTIONS[market]:
+    if market not in ("spot", "perp") or symbol not in TRADE_SYMBOLS or action not in ACTIONS[market]:
         raise ValueError("请选择有效的市场、币种和操作。")
     if not isinstance(quantity, str) or not re.fullmatch(r"[0-9]{1,12}(?:\.[0-9]{1,8})?", quantity):
         raise ValueError("数量须为正数，最多 8 位小数。")

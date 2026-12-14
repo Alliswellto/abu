@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>数字资产交易台 · ABU 阿布量化</title>
+  <title>行情与交易台 · ABU 阿布量化</title>
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./paper.css">
   <script type="module" src="./view.js"></script>
@@ -13,67 +13,132 @@
   <header class="masthead">
     <div class="wrap mast-inner">
       <div class="brand"><i class="brand-icon" aria-hidden="true"><i></i><i></i><i></i></i><b>ABU</b><span>阿布量化</span></div>
-      <div class="clock">本地时间 <time id="clock">--:--:--</time></div>
+      <nav aria-label="交易台导航"><a href="#market" aria-current="page">行情交易</a><a href="#lab">策略实验室</a></nav>
+      <div class="clock"><span class="status" id="status" role="status">正在连接行情</span><time id="clock" title="本地时间">--:--:--</time></div>
     </div>
   </header>
   <main class="wrap">
-    <div class="overview-head">
-      <div><h1>数字资产交易台</h1><p class="subtitle"><b id="source-name">OKX</b> 行情 <span>·</span> USDT 计价</p></div>
-      <div class="switch market-switch" role="group" aria-label="交易市场">
-        <button type="button" data-market="spot" aria-pressed="true">现货</button>
-        <button type="button" data-market="perp" aria-pressed="false">永续合约</button>
-      </div>
-    </div>
-    <div class="asset-grid" role="group" aria-label="选择交易对">
-      <button type="button" class="asset-card" data-symbol="BTC" aria-pressed="true">
-        <span class="asset-top"><span class="coin btc" aria-hidden="true">₿</span><span class="symbol">BTC <small>/ USDT</small></span><span class="asset-name">比特币</span></span>
-        <span class="asset-body"><span class="card-price">—</span><canvas class="spark" width="120" height="40" aria-hidden="true"></canvas></span>
-        <span class="asset-bottom"><span class="change">—</span><span>24h 涨跌</span><span class="freshness">等待报价</span></span>
-      </button>
-      <button type="button" class="asset-card" data-symbol="ETH" aria-pressed="false">
-        <span class="asset-top"><span class="coin eth" aria-hidden="true"><i></i></span><span class="symbol">ETH <small>/ USDT</small></span><span class="asset-name">以太坊</span></span>
-        <span class="asset-body"><span class="card-price">—</span><canvas class="spark" width="120" height="40" aria-hidden="true"></canvas></span>
-        <span class="asset-bottom"><span class="change">—</span><span>24h 涨跌</span><span class="freshness">等待报价</span></span>
-      </button>
-    </div>
-    <div class="workspace">
+    <div id="market">
+      <h1 id="workspace-title" class="sr-only">数字资产交易台</h1>
+      <div id="tickers" class="asset-grid" role="group" aria-label="快捷行情，涨跌幅为 24 小时，走势图为近一小时"></div>
+      <div class="workspace">
       <section class="chart-panel" aria-labelledby="chart-title">
-        <header class="chart-head"><div><h2 id="chart-title">BTC / USDT</h2><p id="chart-type">现货走势 · 分钟收盘价</p></div>
-          <div class="switch range-switch" role="group" aria-label="走势时间范围">
-            <button type="button" data-minutes="15" aria-pressed="false">15 分钟</button>
-            <button type="button" data-minutes="60" aria-pressed="true">1 小时</button>
+        <header class="chart-head">
+          <div class="market-controls">
+            <h2 class="sr-only" id="chart-title">BTC / USDT</h2>
+            <select id="chart-symbol" aria-label="切换币种或美股"><option value="BTC">BTC / USDT</option><option value="ETH">ETH / USDT</option></select>
+            <div class="switch market-switch" role="group" aria-label="交易市场">
+              <button type="button" data-market="spot" aria-pressed="false">现货</button>
+              <button type="button" data-market="perp" aria-pressed="true">永续合约</button>
+            </div>
+          </div>
+          <div class="chart-controls">
+            <button type="button" id="jump-order">委托 ↓</button>
+            <label class="interval-control" for="chart-profile">策略
+              <select id="chart-profile"><option value="dual90" selected>双向 90% 验证</option>
+                <option value="timing">盘中触价研究 · 5m</option>
+                <option value="native">ABU 原版因子 · 30m</option>
+                <optgroup label="历史策略复核"><option value="baseline">原三因子</option><option value="cost_breakout">成本过滤突破</option><option value="pullback">顺势回调</option></optgroup>
+              </select></label>
           </div>
         </header>
-        <div class="chart-quote"><strong id="chart-price">—</strong><span>USDT</span></div>
-        <div id="chart-area">
-          <canvas id="chart" role="img" aria-label="所选交易对的分钟价格走势图"></canvas>
-          <div id="empty-chart">等待分钟行情</div>
-          <div id="chart-tip" hidden></div>
+        <div class="quote-line">
+          <div class="chart-quote"><strong id="chart-price">—</strong><span class="currency">USDT</span>
+            <small id="instrument-change" hidden></small>
+          </div>
+          <dl class="chart-stats"><div><dt>可见高点</dt><dd id="high">—</dd></div><div><dt>可见低点</dt><dd id="low">—</dd></div><div><dt>报价时间</dt><dd id="updated">—</dd></div></dl>
         </div>
-        <dl class="chart-stats"><div><dt>区间高点</dt><dd id="high">—</dd></div><div><dt>区间低点</dt><dd id="low">—</dd></div><div><dt>最新报价时间</dt><dd id="updated">—</dd></div></dl>
-        <footer class="chart-footer"><span class="status" id="status" role="status">正在连接行情</span>
-          <a id="trade-link" href="https://www.okx.com/trade-spot/btc-usdt" target="_blank" rel="noopener noreferrer">前往 OKX 交易 ↗</a>
+        <div class="timebar">
+          <div id="quick-intervals" role="group" aria-label="常用周期"></div>
+          <select id="chart-interval" aria-label="所有 K 线周期"><option value="5m">5 分钟</option></select>
+          <div class="chart-pager">
+            <button id="chart-prev" type="button" aria-label="查看更早 K 线">←</button>
+            <button id="zoom-out" type="button" aria-label="缩小 K 线">−</button>
+            <button id="zoom-in" type="button" aria-label="放大 K 线">＋</button>
+            <button id="chart-last" type="button">最新</button>
+            <button id="chart-next" type="button" aria-label="查看更新 K 线">→</button>
+          </div>
+        </div>
+        <div id="timing-context" role="status" hidden></div>
+        <p id="native-context" class="qualification-context" role="status" hidden></p>
+        <div class="indicator-controls">
+          <label><input type="checkbox" id="ma-toggle" checked>均线</label>
+          <span id="ma-fast" class="fast-key"></span><span id="ma-slow" class="slow-key"></span>
+          <label><input type="checkbox" id="signal-toggle" checked>策略信号</label>
+          <span id="long-key" class="marker-key long-key">▲ 多</span><span id="short-key" class="marker-key short-key">▼ 空</span><span id="exit-key" class="marker-key" hidden>平 · 离场</span>
+          <label id="blocked-key" hidden><input type="checkbox" id="blocked-toggle"><span id="blocked-count">拦截记录</span></label>
+        </div>
+        <div id="chart-area">
+          <canvas id="chart" tabindex="0" role="img" aria-label="开高低收 K 线图，左右方向键查看相邻 K 线" aria-describedby="ohlc"></canvas>
+          <div id="candle-guide" aria-hidden="true" hidden></div>
+          <div id="price-guide" aria-hidden="true" hidden><span></span></div>
+          <div id="chart-markers"></div>
+          <div id="empty-chart">正在读取 K 线</div>
+        </div>
+        <div class="candle-meta"><p id="ohlc" aria-live="off">—</p><span id="analysis-clock"></span></div>
+        <p id="analysis-error" role="status" hidden></p>
+        <div id="trend-strip" hidden>
+          <b id="trend-label"></b><span id="trend-spread"></span><span id="trend-slope"></span>
+          <span id="trend-range"></span><span id="trend-at"></span>
+        </div>
+        <div id="review-panel" hidden>
+          <div class="review-head"><h3>拦截复盘</h3><select id="review-select" aria-label="选择被拦截的形态"></select></div>
+          <div id="review-detail" tabindex="-1"></div>
+        </div>
+        <section id="qualification" class="qualification" aria-labelledby="qualification-title">
+          <div class="qualification-head"><h3 id="qualification-title">多空信号资格</h3>
+            <a href="#lab">查看合约对照实验 →</a></div>
+          <p class="qualification-context" id="qualification-context" role="status">正在读取样本外验证结果…</p>
+          <div class="qualification-sides" id="qualification-sides"></div>
+        </section>
+        <div class="signal-panel" id="signal-panel">
+          <h3>策略信号</h3><span id="signal-bias"></span>
+          <p class="signal-note" id="signal-note"></p>
+          <div id="signal-detail" tabindex="-1" aria-live="polite"></div>
+          <details><summary id="signal-count">历史信号</summary>
+            <div id="signal-list"><table><thead><tr><th>确认时间</th><th>信号</th><th>确认价 / <span class="currency">USDT</span></th></tr></thead><tbody id="signal-rows"></tbody></table></div>
+            <p id="no-signals">暂无信号</p>
+          </details>
+        </div>
+        <div class="evaluation" aria-label="策略模拟评测">
+          <div class="evaluation-head"><h3>700 USDT 模拟评测</h3><div class="switch eval-switch" role="group" aria-label="评测类型">
+            <button type="button" data-result="history" aria-pressed="false">历史回测</button>
+            <button type="button" data-result="forward" aria-pressed="true">前向模拟</button>
+          </div></div>
+          <section id="history-result" aria-label="当前标的历史回测" hidden></section>
+          <section id="forward-result" aria-label="前向模拟账户"></section>
+          <details class="eval-method" id="research-costs" hidden><summary>历史策略与封存对照的成交假设</summary>
+            <p>模拟账户使用 1 倍敞口，每次成交收取 0.10% 手续费，成交价包含 0.05% 不利滑点。永续资金费未计入。</p>
+            <p>收盘触及入场时设定的 2 ATR 止损价，或反向突破前 10 根 K 线通道时触发离场。历史回测按下一根开盘价模拟执行；前向账户使用随后观察到的有效报价。</p>
+          </details>
+          <p class="result-note validation-note" id="research-note">OKX BTC 永续的 1 分钟、5 分钟策略均未通过本次扣费验证。图上标记用于复核触发条件。</p>
+        </div>
+        <footer class="chart-footer"><div><b id="source-name">OKX</b> · <span id="chart-type">永续合约 K 线 · 本地时间</span></div>
+          <a id="trade-link" href="https://www.okx.com/trade-swap/btc-usdt-swap" target="_blank" rel="noopener noreferrer">前往 OKX 交易 ↗</a>
         </footer>
       </section>
-      <aside class="order-area">
+      <aside class="order-area" tabindex="-1">
         <div class="switch execution-switch" role="group" aria-label="交易账户">
           <button type="button" data-mode="live" aria-pressed="true">实盘交易</button>
           <button type="button" data-mode="paper" aria-pressed="false">模拟交易</button>
         </div>
+        <p id="analysis-only" hidden></p>
         <section id="live" aria-labelledby="live-title">
           <header class="ticket-head"><h2 id="live-title">限价委托</h2><span id="live-pair"></span></header>
-          <form id="live-form" autocomplete="off">
-            <label for="live-venue">交易所</label>
+          <label class="venue-label" for="live-venue">交易所</label>
             <select id="live-venue"><option value="okx">OKX</option><option value="binance">Binance</option></select>
+          <form id="live-form" autocomplete="off">
             <div id="live-actions" role="group" aria-label="委托方向"></div>
-            <label for="live-price">限价</label>
+            <div class="limit-label"><label for="live-price">限价</label><button type="button" id="live-use-price" disabled>填入最新价</button></div>
             <div class="qty-box"><input id="live-price" required inputmode="decimal" placeholder="输入价格" maxlength="40"><b>USDT</b></div>
             <label for="live-quantity">数量</label>
             <div class="qty-box"><input id="live-quantity" required inputmode="decimal" placeholder="输入数量" maxlength="40"><b id="live-unit"></b></div>
             <p class="ticket-note" id="live-terms"></p>
             <button id="live-preview" type="submit" disabled>预览实盘委托</button>
           </form>
-          <div id="live-setup" hidden><b id="live-setup-venue"></b> · 在项目目录运行<code id="live-command"></code><span>按终端提示配置后，打开新服务地址。</span></div>
+          <details id="live-setup" hidden><summary><b id="live-setup-venue"></b> · 如何连接</summary>
+            在项目目录运行<code id="live-command"></code><span>按终端提示配置后，打开新服务地址。</span>
+          </details>
           <p id="live-connection" role="status"></p>
           <div id="live-pending" hidden><p id="live-pending-label"></p><button type="button" id="live-query">查询原委托</button> <button type="button" id="live-retry">预览并重试原委托</button> <button type="button" id="live-dismiss">已核对，关闭待确认提示</button></div>
           <p id="live-message" role="status"></p>
@@ -87,6 +152,53 @@
         <section id="paper" aria-label="模拟交易" hidden></section>
       </aside>
     </div>
+    </div>
+    <section id="lab" hidden aria-label="策略实验室">
+      <div class="lab-head"><div><h1>永续合约对照实验</h1><p>USDT 永续 · 每组 700 USDT 模拟金 · 1 分钟撮合 · UTC</p></div>
+        <div class="lab-picker">
+          <div class="switch" role="group" aria-label="研究项目">
+            <button type="button" data-lab="entry" aria-pressed="true">入场对照</button>
+            <button type="button" data-lab="validation" aria-pressed="false">跨市场复核</button>
+            <button type="button" data-lab="timing" aria-pressed="false">入场时机</button>
+            <button type="button" data-lab="abu" aria-pressed="false">ABU 原版因子</button>
+            <button type="button" data-lab="swing" aria-pressed="false">入场与退出</button>
+            <button type="button" data-lab="cost" aria-pressed="false">成本过滤</button>
+          </div>
+          <select id="lab-window" aria-label="回放区间"></select>
+        </div>
+      </div>
+      <div id="lab-body" aria-live="polite">正在读取研究结果…</div>
+      <section class="archive">
+        <h2>研究报告</h2>
+        <div>
+          <a href="/reports/flow-study.md" download>参考信号与主动成交复核 ↓</a>
+          <a href="/reports/flow-plan.md" download>主动成交对照方案 ↓</a>
+          <a href="/reports/flow-study.json" download>主动成交逐笔对照数据 ↓</a>
+          <a href="/reports/entry-study.md" download>触价选点与随机入场结果 ↓</a>
+          <a href="/reports/entry-cost-plan.md" download>成本检验与费率重算 ↓</a>
+          <a href="/reports/entry-plan.md" download>选点规则和检验区间 ↓</a>
+          <a href="/reports/entry-study.json" download>入场对照逐笔数据 ↓</a>
+          <a href="/reports/timing-study.md" download>净收益与跨市场复核 ↓</a>
+          <a href="/reports/timing-plan.md" download>盘中与收盘对照方案 ↓</a>
+          <a href="/reports/trend-plan.md" download>72 小时通道方案 ↓</a>
+          <a href="/reports/regime-plan.md" download>降低换手方案 ↓</a>
+          <a href="/reports/validation-study.json" download>跨市场逐笔复核数据 ↓</a>
+          <a href="/reports/timing-study.json" download>逐笔净盈亏与选择记录 ↓</a>
+          <a href="/reports/abu-plan.md" download>ABU 原版因子实验方案 ↓</a>
+          <a href="/reports/abu-study.md" download>原版因子与基准对照 ↓</a>
+          <a href="/reports/abu-study.json" download>原版因子对照数据 ↓</a>
+          <a href="/reports/swing-plan.md" download>小时突破实验方案 ↓</a>
+          <a href="/reports/swing-study.md" download>五组对照与离场归因 ↓</a>
+          <a href="/reports/swing-study.json" download>对照数据与主方案成交明细 ↓</a>
+          <a href="/reports/cost-study.md" download>成本过滤对照 ↓</a>
+          <a href="/reports/perpetual-2026-12-14.md" download>BTC 与 ETH 合约成交复核 ↓</a>
+          <a href="/reports/dual90-2026-10-11.md" download>多空独立验证 ↓</a>
+          <a href="/reports/strategy-validation-2026-12-07.md" download>历史策略样本外评测 ↓</a>
+          <a href="/reports/ump-audit-2026-12-07.md" download>Ump 模型研究 ↓</a>
+          <a href="/reports/2026-12-14.md" download>七日策略对照 ↓</a>
+        </div>
+      </section>
+    </section>
     <noscript>请启用 JavaScript 以查看实时行情并使用交易面板。</noscript>
   </main>
 </body>

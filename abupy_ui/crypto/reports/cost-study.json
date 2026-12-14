@@ -1,0 +1,190 @@
+{
+  "venue": "okx",
+  "market": "perp",
+  "symbols": [
+    "BTC",
+    "ETH"
+  ],
+  "interval": "5m",
+  "initial": 700.0,
+  "minAtrRatio": 0.0045000000000000005,
+  "cooldownMinutes": 30,
+  "windows": [
+    {
+      "start": "2026-12-07",
+      "end": "2026-12-14",
+      "baseline": {
+        "trades": 113,
+        "wins": 32,
+        "winRate": 28.31858407079646,
+        "netPnl": -213.8689361966769,
+        "equity": 486.1310638033231,
+        "fees": 137.22884786,
+        "slippage": 68.89574097488047,
+        "fundingCash": 0.09033166332309825,
+        "maxDrawdownPct": 32.257592998760174,
+        "byDirection": {
+          "long": {
+            "trades": 59,
+            "wins": 16,
+            "winRate": 27.11864406779661,
+            "netPnl": -107.66383878119245
+          },
+          "short": {
+            "trades": 54,
+            "wins": 16,
+            "winRate": 29.62962962962963,
+            "netPnl": -106.20509741548445
+          }
+        }
+      },
+      "filtered": {
+        "trades": 12,
+        "wins": 1,
+        "winRate": 8.333333333333334,
+        "netPnl": -52.14167790643597,
+        "equity": 647.8583220935641,
+        "fees": 16.29514139,
+        "slippage": 8.190556888208272,
+        "fundingCash": 0.02539348356402968,
+        "maxDrawdownPct": 7.947433492108321,
+        "byDirection": {
+          "long": {
+            "trades": 4,
+            "wins": 1,
+            "winRate": 25.0,
+            "netPnl": -6.317048896435971
+          },
+          "short": {
+            "trades": 8,
+            "wins": 0,
+            "winRate": 0.0,
+            "netPnl": -45.82462901
+          }
+        }
+      },
+      "qualified": {
+        "trades": 0,
+        "wins": 0,
+        "winRate": null,
+        "netPnl": 0.0,
+        "equity": 700.0,
+        "fees": 0.0,
+        "slippage": 0.0,
+        "fundingCash": 0.0,
+        "maxDrawdownPct": 0.0,
+        "byDirection": {
+          "long": {
+            "trades": 0,
+            "wins": 0,
+            "winRate": null,
+            "netPnl": 0.0
+          },
+          "short": {
+            "trades": 0,
+            "wins": 0,
+            "winRate": null,
+            "netPnl": 0.0
+          }
+        }
+      },
+      "counts": {
+        "candidates": 493,
+        "atrPassed": 47,
+        "trendPassed": 28,
+        "skippedCooldown": 1,
+        "qualifiedSignals": 0,
+        "minutesPerSymbol": 10080,
+        "fundingPerSymbol": 21
+      }
+    },
+    {
+      "start": "2026-11-16",
+      "end": "2026-12-07",
+      "baseline": {
+        "trades": 329,
+        "wins": 93,
+        "winRate": 28.267477203647417,
+        "netPnl": -433.16614756233207,
+        "equity": 266.83385243766793,
+        "fees": 279.06610954,
+        "slippage": 140.0073906076305,
+        "fundingCash": 0.02178197766794362,
+        "maxDrawdownPct": 61.933697971761724,
+        "byDirection": {
+          "long": {
+            "trades": 155,
+            "wins": 37,
+            "winRate": 23.870967741935484,
+            "netPnl": -227.30536894827253
+          },
+          "short": {
+            "trades": 174,
+            "wins": 56,
+            "winRate": 32.18390804597701,
+            "netPnl": -205.86077861405954
+          }
+        }
+      },
+      "filtered": {
+        "trades": 71,
+        "wins": 30,
+        "winRate": 42.25352112676056,
+        "netPnl": -78.97314804804309,
+        "equity": 621.0268519519569,
+        "fees": 91.01883662,
+        "slippage": 45.702445631866624,
+        "fundingCash": -0.037771428043080445,
+        "maxDrawdownPct": 15.09980833605339,
+        "byDirection": {
+          "long": {
+            "trades": 15,
+            "wins": 3,
+            "winRate": 20.0,
+            "netPnl": -56.39379791335421
+          },
+          "short": {
+            "trades": 56,
+            "wins": 27,
+            "winRate": 48.214285714285715,
+            "netPnl": -22.579350134688866
+          }
+        }
+      },
+      "qualified": {
+        "trades": 0,
+        "wins": 0,
+        "winRate": null,
+        "netPnl": 0.0,
+        "equity": 700.0,
+        "fees": 0.0,
+        "slippage": 0.0,
+        "fundingCash": 0.0,
+        "maxDrawdownPct": 0.0,
+        "byDirection": {
+          "long": {
+            "trades": 0,
+            "wins": 0,
+            "winRate": null,
+            "netPnl": 0.0
+          },
+          "short": {
+            "trades": 0,
+            "wins": 0,
+            "winRate": null,
+            "netPnl": 0.0
+          }
+        }
+      },
+      "counts": {
+        "candidates": 1476,
+        "atrPassed": 298,
+        "trendPassed": 202,
+        "skippedCooldown": 30,
+        "qualifiedSignals": 0,
+        "minutesPerSymbol": 30240,
+        "fundingPerSymbol": 63
+      }
+    }
+  ]
+}

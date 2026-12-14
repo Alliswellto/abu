@@ -23,7 +23,7 @@ class VenueFeedTest(unittest.TestCase):
         for venue, market, coin, price, opening in (("binance", "spot", "BTC", 110, 100),
                                                     ("okx", "perp", "ETH", 200, 199)):
             data = feeds[venue].snapshot()[1]
-            self.assertEqual(data[market][coin], dict(price=price, open=opening, ts=NOW, points=[[MINUTE, price]]))
+            self.assertEqual(data[market][coin], dict(price=price, open=opening, ts=NOW, points=[[MINUTE, price]], closed=[]))
             self.assertIsNone(data[market]["ETH" if coin == "BTC" else "BTC"]["price"])
             self.assertIsNone(data["perp" if market == "spot" else "spot"][coin]["price"])
 
@@ -46,23 +46,26 @@ class VenueFeedTest(unittest.TestCase):
                     if venue == "binance":
                         host = "https://api.binance.com/api/v3" if market == "spot" else "https://fapi.binance.com/fapi/v1"
                         ticker = ("BTCUSDT", "/ticker/24hr", {"symbol":"BTCUSDT","closeTime":NOW,"lastPrice":"115","openPrice":"100"})
-                        candles = ("/klines", [[MINUTE - 60000,"90","95","85","94"]])
+                        candles = ("/klines", [[MINUTE - 60000,"90","95","85","94","0", MINUTE-1],
+                                               [MINUTE-120000,"90","95","85","93","0", NOW+1000]])
                     else:
                         host = "https://openapi.okx.com/api/v5/market"
                         inst = "BTC-USDT" if market == "spot" else "BTC-USDT-SWAP"
                         ticker = (inst, "/ticker", {"code":"0","data":[{"instId":inst,"ts":NOW,"last":"115","open24h":"100"}]})
-                        candles = ("/candles", {"code":"0","data":[[str(MINUTE - 60000),"90","95","85","94"]]})
+                        candles = ("/candles", {"code":"0","data":[[str(MINUTE - 60000),"90","95","85","94","0","0","0","1"],
+                                                               [str(MINUTE-120000),"90","95","85","93","0","0","0","0"]]})
                     def request(url, params):
                         self.assertIn(ticker[0], params.values())
                         if url == host + ticker[1]:
                             return ticker[2], NOW
                         self.assertEqual(url, host + candles[0])
-                        self.assertEqual(params["limit"], 60)
+                        self.assertGreaterEqual(params["limit"], 81)
                         return candles[1], NOW
                     with patch("abupy_ui.crypto.venue_feed._get", request):
                         feed._refresh(market, "BTC", True)
                     quote = feed.snapshot()[1][market]["BTC"]
-                    self.assertEqual(quote["points"], [[MINUTE-60000,94], [MINUTE,115]])
+                    self.assertEqual(quote["points"], [[MINUTE-120000,93], [MINUTE-60000,94], [MINUTE,115]])
+                    self.assertEqual(quote["closed"], [[MINUTE-60000,94]])
                     self.assertEqual((quote["price"], quote["open"], quote["ts"]), (115,100,NOW))
 
     def test_market_streams_use_system_http_proxy_and_honor_host_exclusions(self):

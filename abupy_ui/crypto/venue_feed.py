@@ -4,7 +4,7 @@ from email.utils import parsedate_to_datetime
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from .market import COINS, LOG, MINUTE, MarketFeed, _positive
+from .market import CLOSED_COUNT, COINS, LOG, MINUTE, MarketFeed, _positive
 
 
 BINANCE = {"spot": "https://api.binance.com/api/v3", "perp": "https://fapi.binance.com/fapi/v1"}
@@ -86,16 +86,20 @@ class VenueFeed(MarketFeed):
         if not history or self._stop.is_set():
             return
         if self.venue == "binance":
-            rows, stamp = _get(BINANCE[market] + "/klines", dict(symbol=pair, interval="1m", limit=60))
+            rows, stamp = _get(BINANCE[market] + "/klines", dict(symbol=pair, interval="1m", limit=CLOSED_COUNT + 1))
         else:
-            packet, stamp = _get(OKX + "/candles", dict(instId=pair, bar="1m", limit=60))
+            packet, stamp = _get(OKX + "/candles", dict(instId=pair, bar="1m", limit=CLOSED_COUNT + 1))
             rows = _okx_rows(packet)
         samples = []
         for row in rows:
             try:
                 minute, close = int(row[0]), _positive(row[4])
-                if minute % MINUTE == 0 and 0 < minute <= stamp:
-                    samples.append((minute, min(minute + MINUTE - 1, stamp), close))
+                if self.venue == "binance":
+                    # REST klines carry their scheduled inclusive close time.
+                    finished = len(row) > 6 and int(row[6]) == minute + MINUTE - 1
+                else:
+                    finished = len(row) > 8 and row[8] == "1"
+                samples.append((minute, close, finished))
             except (IndexError, KeyError, TypeError, ValueError, OverflowError):
                 continue
-        self._store_bars(market, coin, samples)
+        self._store_bars(market, coin, samples, stamp)
