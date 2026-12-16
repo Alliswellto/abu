@@ -12,8 +12,9 @@ SLIP_RATE = Decimal(str(SLIPPAGE))
 ZERO = Decimal(0)
 SWING_HOLD = 12 * 60 * MINUTE
 SHORT_HOLD = 60 * MINUTE
-TOUCH_TIMINGS = ("touch", "runner", "trail")
-UNCAPPED_TIMINGS = ("position", "runner", "trail")
+CYCLE_HOLD = 24 * 60 * MINUTE
+TOUCH_TIMINGS = ("touch", "runner", "trail", "cycle")
+UNCAPPED_TIMINGS = ("position", "runner", "trail", "cycle")
 
 
 def _decimal(value, label, *, signed=False):
@@ -86,7 +87,10 @@ def _swing_plan(event, opening, timing=None, stamp=None):
     sign = SIGNS[direction]
     raw = Decimal(str(opening))
     atr = Decimal(str(event["atr"]))
-    if timing == "trail":
+    if timing == "cycle":
+        distance = max(4 * atr, raw * Decimal("0.012"))
+        target = None
+    elif timing == "trail":
         distance = max(Decimal("1.5") * atr, raw * Decimal("0.004"))
         target = None
     elif timing in UNCAPPED_TIMINGS:
@@ -154,10 +158,19 @@ def _replay_exit(position, bar, end, swing, timing=None, early=False):
         stop = position["stopPrice"]
         if sign * (bar["o"] - stop) <= 0:
             return "stop_gap", bar["o"], bar["t"]
+        # A buy stop can only be installed after a completed 15m observation.
+        if "profitStop" in position and bar["o"] >= position["profitStop"]:
+            return "lock_gap", bar["o"], bar["t"]
+        if position.get("guardExitAt") == bar["t"]:
+            return "guard", bar["o"], bar["t"]
         if early:
             return "abu_exit", bar["o"], bar["t"]
+        if "profitStop" in position and bar["h"] >= position["profitStop"]:
+            return "lock", position["profitStop"], bar["end"]
         if sign * (bar["l" if sign == 1 else "h"] - stop) <= 0:
             return "stop", stop, bar["end"]
+        if timing == "cycle" and bar["end"] >= position["entryTime"] + CYCLE_HOLD:
+            return "timeout", bar["c"], bar["end"]
         return ("window_end", bar["c"], end) if bar["end"] == end else None
 
     # The frozen helper checks gaps and both barriers before its two-hour timeout.
@@ -184,6 +197,34 @@ def _fund(pos, stamp, payment):
 def _net_mark(pos, quote):
     return (SIGNS[pos["direction"]] * (quote - pos["entryPrice"]) * pos["quantity"]
             - pos["entryFee"] + pos["fundingCash"])
+
+
+def _profit_stop(pos, target, tick, fee_rate):
+    """Invert a short close including entry costs, funding so far and adverse buy rounding."""
+    quantity = pos["quantity"]
+    cash = quantity * pos["entryPrice"] - pos["entryFee"] + pos["fundingCash"] - target
+    max_fill_ticks = (cash / (quantity * (1 + fee_rate) * tick)).to_integral_value(rounding=ROUND_FLOOR)
+    trigger_ticks = (max_fill_ticks / (1 + SLIP_RATE)).to_integral_value(rounding=ROUND_FLOOR)
+    if trigger_ticks <= 0:
+        raise ValueError("保护触发价无效。")
+    return float(trigger_ticks * tick)
+
+
+def _observe_short(pos, bar, tick, fee_rate, *, profit_lock=False):
+    """Only a completed 15m observation can change a subsequent minute's order."""
+    if pos["direction"] != "short" or "profitStop" in pos or bar["end"] % (3 * FIVE):
+        return
+    price = _fill_price(Decimal(str(bar["c"])), True, tick)
+    net = _net_mark(pos, price) - pos["quantity"] * price * fee_rate
+    if "guardArmedAt" in pos:
+        if net <= ZERO:
+            pos.update(guardExitAt=bar["end"], guardTriggerNet=net)
+        return
+    threshold = Decimal(str(pos["entryReference"])) * pos["quantity"] * 2 * (fee_rate + SLIP_RATE)
+    if net >= threshold:
+        pos.update(guardArmedAt=bar["end"], guardThreshold=threshold, guardArmNet=net)
+        if profit_lock:
+            pos.update(guardTarget=threshold/2, profitStop=_profit_stop(pos, threshold/2, tick, fee_rate))
 
 
 def _settle_trade(pos, reason, raw, ts, tick, *, fee_rate=FEE_RATE):
@@ -283,10 +324,13 @@ def _touches(pending, markets, i):
 
 def _replay_prepared(prepared, events_by_symbol, *, direction="both", initial=700, cooldown_ms=0,
                      swing=False, risk_pct=None, early_exits=None, exposure_caps=None, timing=None,
-                     fee_rate=FEE_RATE):
+                     fee_rate=FEE_RATE, short_guard=False, profit_lock=False):
     """Replay offline research rules. Omitted options preserve the original execution.
 
-    touch, trail and runner arm a level for five minutes.
+    touch, trail, runner and cycle arm a level for five minutes.
+    cycle uses a 4 ATR stop (minimum 1.2%) and exits after 24 hours.
+    short_guard adds a close-confirmed giveback exit to cycle shorts only.
+    profit_lock uses a prospective stop instead, with the same activation test.
     trail keeps the touch stop and uses only stop or external exits.
     fee_rate is the simulated one-way fee fraction used also for sizing.
     close and position enter at
@@ -304,7 +348,11 @@ def _replay_prepared(prepared, events_by_symbol, *, direction="both", initial=70
     fee_rate = _decimal(fee_rate, "单边手续费率", signed=True)
     if not 0 <= fee_rate < 1:
         raise ValueError("单边手续费率必须在 [0, 1) 内。")
-    if timing not in (None, "touch", "close", "position", "runner", "trail"):
+    if type(short_guard) is not bool or type(profit_lock) is not bool or (short_guard and profit_lock):
+        raise ValueError("须选择一种有效的空单退出方式。")
+    if (short_guard or profit_lock) and timing != "cycle":
+        raise ValueError("空单回吐保护仅用于波段对照。")
+    if timing not in (None, "close", "position", *TOUCH_TIMINGS):
         raise ValueError("不支持的研究入场规则。")
     if timing and risk_pct is None:
         risk_pct = .75
@@ -376,6 +424,8 @@ def _replay_prepared(prepared, events_by_symbol, *, direction="both", initial=70
                      stamp in early_exits.get(symbol, {}).get(position["direction"], ()))
             order = _replay_exit(position, bar, end, swing, timing, early)
             if order is None:
+                if short_guard or profit_lock:
+                    _observe_short(position, bar, specs[symbol]["tickSz"], fee_rate, profit_lock=profit_lock)
                 mark(equity + _net_mark(position, Decimal(str(bar["c"]))))
             else:
                 trade = _settle_trade(position, *order, specs[symbol]["tickSz"], fee_rate=fee_rate)

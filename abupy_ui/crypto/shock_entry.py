@@ -2,6 +2,11 @@
 from .timing import FIVE
 
 
+def selloff(high, low, close, prior):
+    """Only completed prices. Also accepts aligned NumPy price arrays."""
+    return (high > low) & (100 * close <= 98 * prior) & (4 * (close - low) <= high - low)
+
+
 def events(samples, five, fast, medium):
     """Reassess after each closed five-minute bar; a recovery order lasts one window.
 
@@ -24,7 +29,7 @@ def events(samples, five, fast, medium):
             continue
         close, low, high = bar["c"], bar["l"], bar["h"]
         prior = bars[i-3]["c"]
-        if high <= low or 100 * close > 98 * prior or 4 * (close-low) > high-low:
+        if not selloff(high, low, close, prior):
             continue
         level = close * 1.001
         result["BTC"].append(dict(

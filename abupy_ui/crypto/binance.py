@@ -11,6 +11,7 @@ from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from .live_errors import Rejected, Uncertain
+from .paper import TRADE_SYMBOLS
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -90,8 +91,11 @@ def _result(packet, symbol, client_id, status):
 
 
 def place(order, client_id):
+    coin = order.get("symbol")
+    if coin not in TRADE_SYMBOLS:
+        raise Rejected("币安下单仅支持 BTC 和 ETH。")
     market, action = order["market"], order["action"]
-    symbol = order["symbol"] + "USDT"
+    symbol = coin + "USDT"
     params = dict(symbol=symbol, side=_SIDE[action], type="LIMIT", timeInForce="GTC",
                   quantity=order["quantity"], price=order["price"], newClientOrderId=client_id,
                   newOrderRespType="ACK")

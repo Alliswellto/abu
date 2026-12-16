@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ABU · 增频与净收益复核</title>
+<style>
+:root{color-scheme:light;--ink:#142e3b;--muted:#526775;--line:#dce4e8;--accent:#126a65;--tint:#e5f3f0;--green:#00705c;--red:#b23e31}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#f4f7f8;font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1180px;margin:auto;padding:30px 24px 42px}
+header,.row,.tools,.legend{display:flex;align-items:center;justify-content:space-between;gap:8px 15px;flex-wrap:wrap}
+header{align-items:end;margin-bottom:18px}
+h1,h2,p{margin:0}h1{font-size:27px;letter-spacing:-.025em}h2{font-size:17px}
+.eyebrow{font-size:12px;letter-spacing:.1em;font-weight:650;color:var(--accent)}
+small,.hint,footer,.legend{color:var(--muted);font-size:13px;font-weight:400}
+button,select,summary{cursor:pointer;color:inherit;font:inherit}
+select{background:white;border:1px solid #bfcfd7;padding:8px 11px;border-radius:8px;max-width:min(310px,86vw)}
+label{display:flex;align-items:center;gap:8px;font-size:13px}
+:focus-visible{outline:2px solid #1765b4;outline-offset:-2px}
+section{background:white;border:1px solid var(--line);border-radius:14px;padding:16px 20px;margin-top:13px;min-width:0}
+#summary{background:var(--ink);color:white;border:0;padding:18px 21px}
+#summary small,#summary .hint{color:#c5d6df}#summary .up{color:#75e5c2}#summary .down{color:#ffab99}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 10px}
+.grid>div{min-width:0}.grid strong{display:block;font-size:clamp(20px,2vw,26px);line-height:1.5;font-weight:600;letter-spacing:-.02em;overflow-wrap:anywhere}
+#summary .grid{margin-top:12px}
+#contribution{margin:10px 0}#contribution strong{font-size:21px}
+.up{color:var(--green)}.down{color:var(--red)}
+.hint{margin-top:7px}.badge{color:var(--accent);background:var(--tint);padding:2px 6px;border-radius:5px;font-size:12px;font-weight:600}
+.scroll{overflow:auto;overscroll-behavior:contain}table{border-collapse:collapse;text-align:right;font-size:13px;width:100%;white-space:nowrap}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:500}
+th:first-child,td:first-child{text-align:left}tbody tr:last-child td{border:none}tr.selected{background:var(--tint)}
+#benchmarks{margin-top:10px}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;background:var(--accent)}
+.legend i.ref,.bar.ref{background:#a5b5c3}
+#chart{display:flex;width:max-content;min-width:100%;margin:8px 0}
+#chart button{border:0;background:none;color:var(--muted);font-size:12px;padding:4px 1px;border-radius:6px;flex:1 0 42px}
+#chart button:hover,#chart button[aria-pressed=true]{background:var(--tint);color:var(--ink)}
+.plot{height:132px;position:relative;display:block;background:linear-gradient(transparent calc(50% - .5px),#cbd6db calc(50% - .5px),#cbd6db calc(50% + .5px),transparent calc(50% + .5px))}
+.bar{background:var(--accent);position:absolute;width:9px;left:calc(50% + 1px)}.bar.ref{left:calc(50% - 10px)}
+#monthInfo{background:#f3f6f8;padding:8px 10px;border-radius:7px;font-size:13px}
+#trades{max-height:570px;margin-top:8px}details{border-top:1px solid var(--line)}
+summary{display:grid;grid-template-columns:1.25fr 1fr .9fr 1fr 1fr;align-items:center;gap:6px;padding:10px 5px}
+summary::-webkit-details-marker{display:none}summary b:last-child{text-align:right}
+summary:hover,details[open]{background:#f6f9fb}
+summary b:first-child::before{content:'＋';color:var(--accent);margin-right:7px}details[open] summary b:first-child::before{content:'−'}
+.detail{padding:0 14px 14px}.detail p{margin-bottom:6px}.detail .grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.detail strong{font-size:16px}
+footer{margin:13px 0}
+@media(max-width:835px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.detail .grid{grid-template-columns:repeat(3,minmax(0,1fr))}summary{grid-template-columns:1fr 1fr 1fr}summary b:last-child{grid-column:3;grid-row:1}summary small{grid-column:1/3}}
+@media(max-width:580px){main{padding:16px 10px 25px}section,#summary{padding:13px}h1{font-size:24px}#contribution strong,.grid strong{font-size:19px}.detail strong{font-size:14px}.tools{gap:7px}label{flex-wrap:wrap;gap:3px}select{padding:6px}summary{font-size:13px;grid-template-columns:1fr 1fr 1fr}.detail{padding:0 5px 9px}.detail .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hint,small{font-size:12px}}
+#matrix button{background:transparent;border:0;color:var(--accent);font-weight:600;padding:2px 0}
+#matrix button:hover{text-decoration:underline}
+</style>
+<main>
+<header>
+  <div><div class="eyebrow">ABU　/　BTC · ETH 永续合约</div><h1>多开一笔，收益有提高吗？</h1></div>
+  <p class="hint">2025-01-03 至 2026-12-13　·　710 天　·　UTC<br>初始权益 700 U　·　10 倍杠杆　·　单账户单仓</p>
+</header>
+<div class="row">
+  <div class="tools">
+    <label>方案<select id="plan" autocomplete="off"></select></label>
+    <label>成交条件<select id="scenario" autocomplete="off"></select></label>
+  </div>
+  <small id="risk"></small>
+</div>
+<section id="summary" aria-live="polite"></section>
+<section>
+  <div class="row"><h2>风险预算与成交压力</h2><small>正常与三重压力各自从 700 U 开始</small></div>
+  <div id="matrix" class="scroll"></div>
+  <p class="hint">点击方案名查看详情。三重压力同时模拟单边手续费 0.15%、成交延后一分钟、量价和未平仓量参考滞后 15 分钟。各行独立模拟。</p>
+</section>
+<section>
+  <div class="row"><h2>补充信号贡献</h2><small id="effect"></small></div>
+  <div id="contribution"></div>
+  <p class="hint">补充单可能占用仓位，影响后续开仓和复投金额。判断增频效果时，应比较相同风险预算下的全账户净收益。</p>
+  <div id="benchmarks" class="scroll"></div>
+  <p class="hint" id="condition"></p>
+</section>
+<section>
+  <div class="row"><h2>月度净收益 <small>U</small></h2>
+    <div class="legend"><span><i class="ref"></i><span id="reference"></span></span><span><i></i>当前方案</span></div>
+  </div>
+  <div class="scroll"><div id="chart"></div></div>
+  <div id="monthInfo"></div>
+  <p class="hint">点击月份筛选开仓记录，再点一次恢复全部。* 表示非完整月份。跨月仓位按月末权益计入月收益，逐笔明细按开仓月显示整笔净额。</p>
+</section>
+<section>
+  <div class="row">
+    <h2>开仓明细 <small id="count"></small></h2>
+    <div class="tools">
+      <select id="month" aria-label="开仓月份" autocomplete="off"></select>
+      <select id="source" aria-label="信号类型" autocomplete="off">
+        <option value="">全部信号</option><option value="unwind">仅补充信号</option><option value="breakout">仅核心突破</option><option value="missed">错过的基准交易</option>
+      </select>
+    </div>
+  </div>
+  <p class="hint">展开任意一笔，查看入场依据、风险预算、平仓方式和实际成本。时间为 UTC。</p>
+  <div id="trades" class="scroll"></div>
+</section>
+<footer>历史模拟不保证未来收益。风险预算以开仓前账户权益计算，跳空与执行成本可能导致超额亏损。剔除最大盈利按已成交净额直接扣减，后续仓位不重算。</footer>
+</main>
+<script>
+const data=__STEADY__;
+const $=id=>document.getElementById(id);
+const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const valid=Number.isFinite;
+const fmt=(x,unit='',places=2,signed=false)=>valid(x)?(signed&&x>0?'+':'')+x.toFixed(places)+unit:'—';
+const money=x=>fmt(x,' U',2,true);
+const pct=x=>fmt(x,'%');
+const change=x=>fmt(x,' 笔',0,true);
+const tint=x=>x>0?'up':x<0?'down':'';
+const diff=(a,b)=>valid(a)&&valid(b)?a-b:null;
+const stamp=t=>valid(t)?new Date(t).toISOString().slice(0,16).replace('T',' '):'—';
+const option=(key,text)=>'<option value="'+esc(key)+'">'+esc(text)+'</option>';
+const cell=(name,value,sub='',color='')=>'<div><small>'+name+'</small><strong class="'+color+'">'+value+'</strong><small>'+sub+'</small></div>';
+const title=k=>esc(data.labels[k]??k);
+const description={
+  base:'按触价成交，单边手续费 0.10%，模拟滑点 0.05% 加不利取整，计入资金费。',fee:'单边交易手续费提高至 0.15%。',nextOpen:'触价后延至下一分钟开盘成交。',
+  late:'量价与未平仓量参考滞后从 5 分钟改至 15 分钟。',allShock:'单边手续费 0.15%，成交延后一分钟，参考滞后 15 分钟。'
+};
+const plans=Object.keys(data.results);
+let current={},reference={},months=[],month='';
+$('plan').innerHTML=plans.map(k=>option(k,data.labels[k]??k)).join('');
+$('scenario').innerHTML=Object.entries(data.cases).map(([k,name])=>option(k,name)).join('');
+$('plan').value=plans.includes(data.selected)?data.selected:plans[0];
+$('scenario').value=data.cases.base?'base':Object.keys(data.cases)[0];
+$('source').value='';
+$('plan').onchange=()=>{ $('source').value=''; render() };
+$('scenario').onchange=render;
+$('matrix').onclick=e=>{
+  const plan=e.target.closest('button')?.dataset.plan;
+  if(plans.includes(plan)){ $('plan').value=plan; $('plan').onchange() }
+};
+$('source').onchange=ledger;
+$('month').onchange=()=>chooseMonth($('month').value);
+$('chart').onclick=e=>{
+  const key=e.target.closest('button')?.dataset.month;
+  if(key)chooseMonth(key===month?'':key);
+};
+function render(){
+  const plan=$('plan').value, scenario=$('scenario').value;
+  const result=k=>data.results[k]?.[scenario]||{};
+  const r=result(plan), ref=r.reference??Object.values(data.results[plan]||{}).find(v=>v?.reference)?.reference??(plan==='low'?'low':'cap');
+  const b=result(ref), c=r.compare||{};
+  const missing=r.unavailable||!valid(r.net);
+  current=missing?{}:r;
+  reference=b.unavailable?{}:b;
+  const low=ref==='low', core=low?'2%':'3%', extra=data.followups?.includes(plan)?core:low?'1%':'1.5%';
+  $('risk').textContent=plan==='original'?'原策略不另设单笔风险预算':'计划风险上限　核心 '+core+(plan===ref?'':' · 补充 '+extra);
+  const check=data.assessments?.[plan];
+  const verdict=data.followups?.includes(plan)?'追加探索，未参与主方案筛选。':!check?'':check.eligible?'通过本轮历史研究条件。':'未通过本轮增频研究条件，保留原有规则。';
+  $('condition').textContent=(description[scenario]||'')+' 表中最大回撤按全账户权益路径计算。';
+  $('reference').textContent=data.labels[ref]??ref;
+  const delta=c.deltaNet??diff(r.net,reference.net);
+  const count=c.deltaN??diff(r.n,reference.n);
+  const dd=diff(r.dd,reference.dd);
+  $('summary').innerHTML=missing?'该场景暂不可用。'+esc(r.unavailable||''):
+    '<div class="row"><h2>'+title(plan)+' · '+esc(data.cases[scenario])+'</h2><small>以下变化均对比「'+title(ref)+'」</small></div>'+
+    (verdict?'<p class="hint">'+esc(verdict)+'</p>':'')+
+    '<div class="grid">'+cell('全账户净收益',money(r.net),'变化 '+money(delta),tint(r.net))+
+    cell('最大回撤',pct(r.dd),'变化 '+fmt(dd,' 个百分点',2,true))+
+    cell('开仓频率',fmt(r.daily,' 笔 / 天',3),'共 '+fmt(r.n,' 笔',0)+' · 变化 '+change(count))+
+    cell('剔除最大五笔盈利后',money(r.w5),'全账户净收益',tint(r.w5))+'</div>'+
+    (valid(r.zeroDays)?'<p class="hint"><small>'+r.zeroDays+' 天没有开仓，'+fmt(r.multipleDays,' 天',0)+'开仓两笔以上。持仓跨日时，当天可没有新开仓。</small></p>':'');
+  if(c.extraN===1){
+    const only=(r.trades||[]).find(t=>t.source!=='breakout');
+    if(only)$('summary').innerHTML+='<p class="hint">仅一笔补充交易　'+esc(only.symbol)+' '+stamp(only.entry)+' UTC，净额 '+money(only.net)+'。后续仓位会受复投影响，单笔样本无法验证稳定性。</p>';
+  }
+  const compareKeys=[...new Set(['original','cap','low',data.selected,'gentle','quick','follow',plan])].filter(k=>data.results[k]);
+  $('matrix').innerHTML='<table><thead><tr><th>方案</th><th>正常笔数</th><th>正常净额</th><th>最大回撤</th><th>压力笔数</th><th>压力净额</th><th>压力回撤</th></tr></thead><tbody>'+
+    compareKeys.map(k=>{
+      const pair=['base','allShock'].map(c=>data.results[k][c]||{});
+      return '<tr class="'+(k===plan?'selected':'')+'"><td><button data-plan="'+esc(k)+'">'+title(k)+'</button></td>'+
+        pair.map(v=>'<td>'+fmt(v.n,'',0)+'</td><td>'+money(v.net)+'</td><td>'+pct(v.dd)+'</td>').join('')+'</tr>';
+    }).join('')+'</tbody></table>';
+  const hasExtra=!missing&&plan!==ref&&plan!=='original'&&valid(c.extraN);
+  $('effect').textContent=hasExtra?'与'+(data.labels[ref]??ref)+'对比':'';
+  $('contribution').innerHTML=hasExtra?'<div class="grid">'+
+    cell('补充交易净额',money(c.extraNet),'新增 '+fmt(c.extraN,' 笔',0),tint(c.extraNet))+
+    cell('补充单剔除最大三笔盈利后',money(c.extraW3),'检验盈利集中度',tint(c.extraW3))+
+    cell('错过的基准交易原净额',money(c.missedNet),'替代或错过 '+fmt(c.missedN,' 笔',0))+
+    cell('全账户净收益变化',money(delta),'开仓笔数变化 '+change(count),tint(delta))+'</div>'+
+    (valid(c.disjointN)?'<p class="hint">独立时段的补充交易共 '+fmt(c.disjointN,' 笔',0)+'，合计 '+money(c.disjointNet)+'。按实际持仓时段与基准完全不重叠统计，只用于事后分析。</p>':'')+
+    (valid(c.commonDelta)?'<p class="hint">从补充单净额中减去错过的基准交易原净额，再计入新出现的 '+fmt(c.newCoreN,' 笔',0)+
+       '核心交易（'+money(c.newCoreNet)+'）和共同交易的净额变化（'+money(c.commonDelta)+'），得到全账户变化。各项独立取整。</p>':''):
+    '<p class="hint">'+(missing?'本场景缺少可用数据。':plan===ref||plan==='original'?'当前查看对照方案，不含补充交易。':'本场景暂无可比的补充交易。')+'</p>';
+  const keys=[...new Set([plan,ref,'low','cap','original'])].filter(k=>data.results[k]);
+  $('benchmarks').innerHTML='<table><thead><tr><th>同场景对照</th><th>净收益</th><th>最大回撤</th><th>开仓笔数</th><th>日均笔数</th><th>去掉前五笔盈利</th><th>完整月盈 / 亏</th></tr></thead><tbody>'+
+    keys.map(k=>{
+      const v=result(k);
+      return '<tr class="'+(k===plan?'selected':'')+'"><td>'+title(k)+'</td>'+
+        (v.unavailable||!valid(v.net)?'<td colspan="6">暂无可比数据</td>':
+        '<td>'+money(v.net)+'</td><td>'+pct(v.dd)+'</td><td>'+fmt(v.n,'',0)+'</td><td>'+fmt(v.daily,'',3)+'</td><td>'+
+        money(v.w5)+'</td><td>'+(v.positive??'—')+' / '+(v.negative??'—')+'</td>')+'</tr>';
+    }).join('')+'</tbody></table>';
+  months=current.months||[];
+  $('month').innerHTML=option('','全部月份')+months.map(m=>option(m.month,m.month+(m.complete?'':' *'))).join('');
+  chooseMonth(months.some(m=>m.month===month)?month:'');
+}
+function chooseMonth(key){
+  month=key;
+  $('month').value=key;
+  const bases=new Map((reference.months||[]).map(m=>[m.month,m.net]));
+  const scale=Math.max(.01,...months.flatMap(m=>[m.net,bases.get(m.month)]).filter(valid).map(Math.abs));
+  const bar=(n,cls)=>valid(n)&&n?'<i class="bar '+cls+'" style="'+(n>0?'bottom':'top')+':50%;height:'+Math.abs(n)*48/scale+'%"></i>':'';
+  $('chart').innerHTML=months.map(m=>{
+    const base=bases.get(m.month);
+    const tip=esc(m.month+' · 当前 '+money(m.net)+' · 对照 '+money(base));
+    return '<button data-month="'+esc(m.month)+'" title="'+tip+'" aria-label="'+tip+'" aria-pressed="'+(m.month===month)+'">'+
+      '<span class="plot">'+bar(base,'ref')+bar(m.net,'')+'</span>'+esc(m.month.slice(2).replace('-','/'))+(m.complete?'':'*')+'</button>';
+  }).join('')||'暂无月度记录。';
+  const m=months.find(v=>v.month===month);
+  $('monthInfo').textContent=m?month+'　当前 '+money(m.net)+'　对照 '+money(bases.get(month))+'　月内回撤 '+pct(m.dd)+'　开仓 '+fmt(m.entries,' 笔',0):
+    '完整月收益率中位数　当前 '+fmt(current.medianMonth,'%',2,true)+'　对照 '+fmt(reference.medianMonth,'%',2,true);
+  ledger();
+}
+function ledger(){
+  const source=$('source').value, m=months.find(v=>v.month===month);
+  const missed=source==='missed';
+  let fills=current.trades||[];
+  if(missed){
+    const key=t=>[t.symbol,t.direction,t.entry].join('/');
+    const shared=new Set(fills.filter(t=>t.source==='breakout').map(key));
+    fills=current.compare?(reference.trades||[]).filter(t=>!shared.has(key(t))):[];
+  }
+  const rows=fills.filter(t=>(missed||!source||source===t.source||(source==='unwind'&&t.source==='follow'))&&(!m||(t.entry>=m.start&&t.entry<m.end)));
+  $('count').textContent=(month||'全期')+' · '+rows.length+' 笔'+(missed?' · 仅显示对照组的实际回放净额':'');
+  $('trades').innerHTML=rows.sort((a,b)=>b.entry-a.entry).map(t=>detail(t,missed)).join('')||'<p class="hint">当前筛选范围没有开仓记录。</p>';
+  $('trades').scrollTop=0;
+}
+function detail(t,missed){
+  const names={floor:'余仓保护',stop:'止损',target:'止盈',timeout:'到期退出',liquidation:'强平',window_end:'复核期结束'};
+  const key=(t.reason||'').replace(/_gap$/,'');
+  const reason=esc(names[key]||key||'—')+(t.reason?.endsWith('_gap')?'（跳空）':'');
+  const gross=t.net+t.fees+t.slip-t.funded;
+  const type=missed?'基准原单':t.source!=='breakout'?'<span class="badge">补充信号</span>':'核心突破';
+  return '<details><summary><b>'+esc(t.symbol)+' · '+(t.direction==='long'?'做多':'做空')+'</b><span>'+type+'</span>'+
+    '<small>'+stamp(t.entry)+'</small><span>'+reason+'</span><b class="'+tint(t.net)+'">'+money(t.net)+'</b></summary>'+
+    '<div class="detail"><p>'+esc(t.why||'暂无入场说明。')+'</p><p class="hint">开仓 '+stamp(t.entry)+' → 平仓 '+stamp(t.exit)+
+    '　·　计划风险 '+pct(t.riskPct)+'　·　实际净收益占权益 '+fmt(t.accountPct,'%',2,true)+'</p><div class="grid">'+
+    cell('开仓价',fmt(t.price))+cell('初始止损',fmt(t.stop))+cell('第一目标',fmt(t.target))+cell('最终平仓价',fmt(t.exitPrice))+
+    cell('保证金占权益',pct(t.marginPct))+cell('毛价差',money(gross))+cell('手续费',money(-t.fees))+cell('滑点与取整',money(-t.slip))+
+    cell('资金费净额',money(t.funded))+cell('扣费后净额',money(t.net),'',tint(t.net))+'</div></div></details>';
+}
+render();
+</script>
+</html>

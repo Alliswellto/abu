@@ -8,6 +8,26 @@ python3 -m abupy_ui.crypto
 
 打开 [本地交易台](http://127.0.0.1:8876/)，点击顶部行情卡或图表左上角的品种菜单选择 BTC、ETH、SOL、XRP、DOGE、ADA，切换 OKX、Binance 或模拟账户的 Gate 行情，以及现货或 USDT 永续合约。BTC 和 ETH 支持站内手动下单。也可以选择币安 Alpha 的 Bitway（BTW/USDT）现货，或美光（MU）、英伟达（NVDA）、闪迪（SNDK）、特斯拉（TSLA）四只美股。美股来自 Yahoo Finance，以美元计价，按美东常规交易时段展示。休市时可查看最近交易日。Bitway 和股票报价每 30 秒刷新，页面显示行情来源与报价时间。
 
+#### Mac 菜单栏报价
+
+打开「ABU Quotes」默认显示 BTC 和 ETC（以太经典），行情来自 OKX 的 USDT 永续，点击菜单栏价格可切换 USDT 现货。菜单栏只读行情，不需要交易密钥。修改自选不会改变交易台下单范围或策略。
+
+- 点击菜单栏价格，选择「搜索与管理自选」。输入代码、交易对或常用中文名，例如 `ETH`、`SOL/USDT`、`以太经典`。搜索范围为当前市场的 OKX USDT 交易对，永续合约的价格和现货价格分开显示。
+- 勾选后立即保存。切换到「已选」可取消勾选或点「置顶」，至少保留一项。现货、永续各有独立的列表和顺序。「恢复 BTC 和 ETC」只重置当前市场。
+- 默认每组最多显示 3 项，可改为 1 或 2 项。有多组时，每 12 秒轮播一次，打开菜单或管理窗口时暂停。可点击「下一组自选」手动切换，或取消勾选轮播。
+- 每项价格旁可显示最近 9 根 K 线。点击价格展开当前组每项最多 30 根的图表、24 小时涨跌和本地报价时间。绿涨红跌，最后一根「形成中」的 K 线会跟随报价变化。周期可选 1 分钟、5 分钟、15 分钟和 1 小时，默认 5 分钟。取消勾选「菜单栏显示 K 线」只保留价格，展开后仍能看图。市场、周期和显示设置会保留到下次启动。
+
+交易台运行时，菜单栏读取本机 8876 端口的公开行情推送，每秒更新显示。未收到新推送时，应用会改用 OKX 公开接口，约每 5 秒刷新。单个币种的报价超过 15 秒就显示为「—」。K 线来自 OKX 公开接口，约每 12 秒校准。若数据缺失、跨周期等待新蜡烛或校准超过 30 秒，图表会暂停显示。菜单中的「打开 ABU 交易台」需要本机交易台正在运行。
+
+在 macOS 12 或以上，安装 Swift 命令行工具后，可从项目根目录重新构建并启动。先从菜单退出已运行的副本，以免看到两个报价项目。
+
+```bash
+abupy_ui/crypto/menubar/build.sh
+open "abupy_ui/crypto/menubar/.build/ABU Quotes.app"
+```
+
+构建脚本会自动运行离线测试。联网时执行 `abupy_ui/crypto/menubar/Tests/live-check.sh` 可验证搜索列表、切换自选、实时报价、全部 K 线周期及浅色和深色绘图。若本机交易台也在运行，可加环境变量 `ABU_CHECK_LOOPBACK=1` 同时验证本地推送。生成的应用可以复制到个人的「应用程序」文件夹，不会自动添加登录项。
+
 #### 快速复盘
 
 - 顶部行情卡显示所选市场的价格、24 小时涨跌和近 1 小时走势。切换现货或永续时，图表和手动委托会同步切换。实盘面板的「填入最新价」仅复制当前报价，仍需预览和确认才能发送委托。
@@ -32,7 +52,12 @@ python3 -m abupy_ui.crypto
 
 打开[策略实验室](http://127.0.0.1:8876/#lab)，在顶部切换研究和回放区间。每段、每组都从 700 USDT 重新开始。实验室使用项目保存的历史数据报告，不会向任何交易账户发单。
 
+- **[ETH 箱体突破和仓位复核](abupy_ui/crypto/reports/eth-box-study.md)** 对照新增交易、错过的核心单及按历史表现调整风险后的收益和回撤。
+- **[ETH 增频与止盈执行复核](abupy_ui/crypto/reports/eth-opportunities-study.md)** 复盘 709 笔方案的成本，独立检查四类新信号，比较市价、限价与未成交补救。
+- **[ETH 入场与分批止盈对照](abupy_ui/crypto/reports/eth-execution-study.md)** 只交易 ETH 永续，比较触价入场、回踩、按前高前低决定减仓和补充信号。支持逐笔 K 线和月度复盘，单列扣费收益、持仓回撤及收益集中度。
+- **[ETH 与 BTC 单币复盘](abupy_ui/crypto/reports/spot-pressure-study.md)** 默认查看只做 ETH 的 700 U 账户，可切换 BTC 单币、两币择一和同时最多两币。报告列出每月盈亏、交易成本、持仓回撤和单笔明细。
 - **入场对照**默认打开 OKX 63 天研究，包含六组触价方案。下方「逐笔复盘」默认选择顺势回踩，按「扣费后转亏或持平」可查看原 277 笔中有价差利润但没保住利润的 21 笔。切换方案可查看历史成本检验、手续费假设、各笔多空理由。卡片保留未拦截对照，筛选后的笔数和净额另列。未通过前序成本检验的方案在本次筛选模拟中空仓。详见[成本复核结果](abupy_ui/crypto/reports/entry-study.md)和[复核条件](abupy_ui/crypto/reports/entry-cost-plan.md)。
+- **[持仓量与波段](http://127.0.0.1:8876/?study=cycle#lab)** 回放 BTC 和 ETH 在币安的 USDT 永续。第一轮按增仓延续、减仓反转找机会。第二轮增加两币 48 小时同向条件。第三轮将多空分开，支持对比空单等收盘再回补和盘中触价回补。默认打开第四轮，用前三年表现为下一年筛选入场条件。第五轮探索加入成交量确认，并提供[跨年账户与季度盈亏](http://127.0.0.1:8876/?study=cycle&round=fifth&window=202526#lab)。可切换年份、对照不看持仓量的结果，并展开每笔交易查看信号依据、实际费用和退出原因。单独的 ABU 离场组检验改变退出规则后的结果。[试验方案](abupy_ui/crypto/reports/cycle-plan.md)和[完整复核](abupy_ui/crypto/reports/cycle-study.md)记录了选择过程与限制。
 - **参考信号再判断**在「入场对照」中单独选择币安年份。回踩只产生候选点。两个模型分别判断同向、反向或放弃。展开「查看币安逐笔成交与理由」可核对当时的主动买卖量差和多空估值。报告中对所有时点逐次试单的方向诊断允许持仓重叠，不能相加为账户收益。详见[独立回放](abupy_ui/crypto/reports/flow-study.md)。
 - **跨市场复核**比较趋势策略在两家交易所不同阶段的扣费表现，可勾选剔除各季最大盈利单。**入场时机**比较盘中触价和等待收盘。行情页的「盘中触价研究 · 5m」只显示原突破观察点，使用最近已收盘的 5 和 15 分钟线，不向真实或模拟账户发单。
 - **ABU 原版因子**展示[原版因子与基准回放](abupy_ui/crypto/reports/abu-study.md)。逐层查看加指标、加主裁后的净额与回撤，并与上版小时突破、等额持有、空仓和两组随机对照比较。向下滚动可切换权益曲线、筛选逐笔成交和查看原版触发理由。主裁同组未盈利比例和胜出轮数都不能视为单笔胜率。
@@ -46,6 +71,156 @@ python3 -m abupy_ui.crypto
 设好原版环境后，运行 `python3 -m abupy_ui.crypto.abu_study` 读取公开数据并打印报告。指定 `--output-dir` 可将报告和训练样本另存到新目录。指定 `--cache-dir` 时按顺序读取 `abu-factor-20261012-{BTC,ETH}.json`、`abu-swing-20261116-{BTC,ETH}.json`、`abu-cost-study-20261207-{BTC,ETH}.json` 和 `abu-swap-audit-20261214-{BTC,ETH}.json`，每个币单独一份，格式与 `contract_data` 的输出一致。前两组各含两日预热，后两组各含一日预热。实验室读取归档报告，图表会核对固定训练样本的校验值。
 
 使用 `python3 -m abupy_ui.crypto.abu_study --extra START END` 可用图表固定的 158 笔训练样本检验后续数据。日期为 UTC 的 YYYY-MM-DD，起始日最早为 2026-12-15，结束日不含，须已结束。使用两日预热，指定输出目录时另存带日期的报告，不修改图表的训练样本。
+
+#### 复现持仓量与波段
+
+按上文设置原版 ABU 的 `ABU_LEGACY_PYTHON`。第一轮用 2024 年选参，第二轮参考了 2023 至 2025 年的结果。2026 年已看过第一轮结果，2022 年留作早期检验。每段年初两天预热，每个模拟账户独立从 700 USDT 开始。策略实验室直接读取保存的报告，不需要下载数据。
+
+仅复跑时才需要以下命令。下载来源为[币安公开归档](https://github.com/binance/binance-public-data)，每个压缩包均核对 SHA-256。报价和资金费按月存放，持仓量按日存放。已备齐可直接运行最后一条。
+
+```bash
+for year in 2022 2023 2024 2025; do
+  python3 -m abupy_ui.crypto.binance_archive --cache-dir /private/tmp/abu-um-archive --year "$year"
+done
+python3 -m abupy_ui.crypto.binance_archive --cache-dir /private/tmp/abu-um-archive --year 2026 --end-month 11
+python3 -m abupy_ui.crypto.oi_archive --cache-dir /private/tmp/abu-um-archive --start 2022-01-01 --end 2026-12-01
+python3 -m abupy_ui.crypto.cycle_study --external-dir /private/tmp/abu-um-archive --output-dir /private/tmp/abu-cycle-review
+```
+
+每根 5 分钟线收盘后只读至少 5 分钟前的持仓量及对应价格。持仓量使用基础币数量，跳过所需端点缺测的机会。下一根 5 分钟线内触价成交，15 分钟 ATR14 参与止损和仓位计算。双币共用一笔资金，最大敞口 1 倍、计划风险 0.75%，另计手续费、滑点、价格取整与资金费。持仓量历史快照没有实际发布时间，报告另列参考数据滞后 15 分钟及提高模拟手续费时的表现。两种检验均独立重算。回放不会改变前向模拟账本或实盘下单逻辑。
+
+#### 复现第三轮多空分开回放
+
+打开[策略实验室](http://127.0.0.1:8876/?study=cycle#lab)，选择第三轮和「2026 年至 12 月 13 日 · 连续账户」，可比较每组各自从 700 USDT 开始的累计盈亏。展开交易可查看入场理由、费用与离场依据。连续账户保留跨月余额、持仓和冷却状态，不能再加上分段结果。时间按 UTC 计算。
+
+多单结合双币方向、5 分钟 MA5、15 分钟 MA20 和 ATR14 判断强动量。空单沿用第二轮的入场条件，估算净利润达到一轮往返成本后启动保护。主组在后续 15 分钟收盘发现估算净利润降至零或以下时，于下一分钟开盘回补。追加的「盘中利润保护」组在启动时设好回补价，下一分钟起生效。该组参考了已经看过的历史表现，缺少独立检验。跳空和后续资金费可能使实际利润低于目标。详见[第三轮试验方案](abupy_ui/crypto/reports/refinement-plan.md)和[逐期结果](abupy_ui/crypto/reports/cycle-study.md)。
+
+复跑时沿用上节的归档、原版 ABU 解释器和项目内已保存的前两轮报告。以下命令补齐 2021 年与 2026 年 12 月 1 至 13 日的数据，最后一条命令重新撮合五组，并校验旧区间内第二轮的成交与数据指纹。输出目录与交易台内置报告分开。
+
+```bash
+python3 -m abupy_ui.crypto.binance_archive --cache-dir /private/tmp/abu-um-archive --year 2021
+python3 -m abupy_ui.crypto.oi_archive --cache-dir /private/tmp/abu-um-archive --start 2021-01-01 --end 2022-01-01 --symbols BTC
+python3 -m abupy_ui.crypto.december_archive --cache-dir /private/tmp/abu-um-archive
+python3 -m abupy_ui.crypto.oi_archive --cache-dir /private/tmp/abu-um-archive --start 2026-12-01 --end 2026-12-14
+python3 -m abupy_ui.crypto.refinement_study --external-dir /private/tmp/abu-um-archive --output-dir /private/tmp/abu-refinement-review
+```
+
+2021 年只有 BTC 提供全年持仓量，ETH 行情仅用于方向确认。读取当年的无表头分钟行情时保留首行。在 2021 年 1 月 1 日至 5 月 21 日 00:35 UTC 的 BTC 持仓量归档中，同一时间只允许一次内容完全一致的重复记录。12 月的分钟行情来自每日归档，资金费率来自币安公开接口，程序核对本次使用的响应摘要。12 月独立账户只用 11 月预热，12 月 1 日从空仓开始。
+
+#### 复现第四轮滚动筛选与第五轮放量复核
+
+[第四轮](http://127.0.0.1:8876/?study=cycle#lab)用 2022 至 2024 年筛选 2025 年的入场方式，再用 2023 至 2025 年筛选 2026 年的入场方式。评分逐年取四项中的最低净收益，分别是去掉最大盈利单、单边手续费提高到 0.15%、参考数据改为滞后 15 分钟、同分钟同类触价改为 ETH 优先。把三年最低净收益取平均，从三年累计多单至少 30 笔的候选中选最高分。实际复跑会逐笔核对第三轮盘中保护组。低波动突破获选两次，2026 年单独增费和延迟都出现小幅净亏损，未通过两年收益检验。详见[第四轮试验方案](abupy_ui/crypto/reports/rotation-plan.md)。
+
+[第五轮](http://127.0.0.1:8876/?study=cycle&round=fifth&window=202526#lab)的「低波动突破放量」要求过去一小时的均量至少为此前 24 小时均量的两倍。另以过去 96 根已完成的 15 分钟线比较波动是回升还是偏低。年度账户从 700 U 独立开始。选择「跨年账户」可以在同一个 700 U 账户上检查 2025 年 1 月 3 日到 2026 年 12 月 13 日的连续资金曲线、季度净额及加费与延迟同时发生时的结果。展开「逐笔复盘」，选择对应组别查看每笔入场依据和成本。第四、五轮的 2020 和 2021 年只交易双币多单，不使用持仓量。第五轮是在看过历史数据后追加的探索，不改变第四轮评分和前向或实盘规则。详见[第五轮试验经过](abupy_ui/crypto/reports/confirmation-plan.md)和[五轮报告](abupy_ui/crypto/reports/cycle-study.md)。
+
+沿用前面下载的行情及原版 ABU 解释器。补齐 2020 年归档后，两次回放都只读本机数据及项目已保存的前序研究，输出到不同目录。若已备齐归档，可跳过下载。2020 年和 2021 年的无表头分钟文件会严格验证第一行的起始时刻与字段。
+
+```bash
+python3 -m abupy_ui.crypto.binance_archive --cache-dir /private/tmp/abu-um-archive --year 2020
+python3 -m abupy_ui.crypto.rotation_study --external-dir /private/tmp/abu-um-archive --output-dir /private/tmp/abu-rotation-review
+python3 -m abupy_ui.crypto.confirmation_study --external-dir /private/tmp/abu-um-archive --output-dir /private/tmp/abu-confirmation-review
+```
+
+#### 第六轮 10 倍逐仓成交复核
+
+[查看第六轮结果、规则和风险](abupy_ui/crypto/reports/execution-study.md)。沿用第五轮双币放量信号，只做多，分别测试入场过滤、分批后的止损、延后成交和模型过滤。该命令只读公开历史数据，模拟账户与实盘隔离。
+
+在第五轮所用归档目录下增加 `markPriceKlines/` 子目录，放入[币安 USD-M 标记价归档](https://data.binance.vision/?prefix=data/futures/um/monthly/markPriceKlines/)的 BTCUSDT 和 ETHUSDT 一分钟 ZIP 与同名 `.CHECKSUM` 文件。覆盖 2020 年 1 月到 2026 年 12 月 13 日，末月或月包分钟不完整时补充对应日包。外层 Python 需要 NumPy、scikit-learn 和 threadpoolctl，因子沿用 `ABU_LEGACY_PYTHON`。结果写入指定目录的 `execution-study.json`，包含每次成交和各组汇总。
+
+```bash
+python3 -m abupy_ui.crypto.execution_study --external-dir /private/tmp/abu-um-archive --output-dir /private/tmp/abu-execution-review
+```
+
+#### 第七轮按机会交易与开仓日历
+
+[策略说明和回测结果](abupy_ui/crypto/reports/opportunity-study.md)包含双向放量突破、多窗口、急跌反弹和短线对照。开仓不设每日指标，频率在回放结束后按完整 UTC 自然日统计。沿用第六轮的离线数据、标记价和 ABU 解释器。只写入所选输出目录，不连接交易账户。
+
+```bash
+python3 -m abupy_ui.crypto.opportunity_study --external-dir /private/tmp/abu-um-archive --output-dir /private/tmp/abu-opportunity-review
+```
+
+每个 `opportunity-年份.json` 的 `runs` 按仓位、策略和成交假设保存结果。`calendar.daily` 按窗口起点顺序列出每天的开仓数，分批退出不重复计数。`unavailable` 表示持仓期间缺少标记价，整组未核算。2025 至 2026 连续账户的文件名为 `opportunity-202526.json`。
+
+#### 第八轮 ETH 成本和增量复核
+
+[回测报告](abupy_ui/crypto/reports/eth-study.md)将原策略也曾持仓的时段和独立新增交易分开核算。单做 ETH、双币共享账户分别比较，持仓时段关系只用于事后复盘。数据和解释器沿用第七轮。
+
+```bash
+python3 -m abupy_ui.crypto.eth_study --external-dir /private/tmp/abu-um-archive --output-dir /private/tmp/abu-eth-review
+```
+
+每个 `eth-年份.json` 内，`runs` 依次按仓位、币种范围和方案分组。`cases` 保存组合回放，`solo` 只回放补充信号。`differences` 中的 `added` 按开仓时间、币种和方向区分，`disjoint` 只统计持仓时间完全没有重叠的新交易。研究筛选 `passes` 要求正常和叠加压力下，单跑、增加交易、无重叠交易和账户增量四项扣费后均为正。此项只用于历史筛选，无法核验时不通过。工具不读取交易密钥或发送订单。
+
+#### 第九轮逐笔退出和账户收益
+
+[回测结果](abupy_ui/crypto/reports/returns-study.md)同时检验固定同一笔入场后如何退出，以及持仓延长对整个账户的影响。沿用第七轮的本地行情、标记价和 ABU 环境，只运行模拟。
+
+```bash
+python3 -m abupy_ui.crypto.returns_study --external-dir /private/tmp/abu-um-archive --output-dir /private/tmp/abu-returns-review
+```
+
+`returns-trades.csv` 可直接比对原成交、锁定入场的逐笔对照和连续账户。连续账户未开仓时对应净额留空。每个 `returns-年份.json` 里，`fixed` 为固定上限，`sizing` 为复投与风险对照，`paired` 为同入场复盘，`eth72` 只改变 ETH 空单的最长持仓时间。开发期选优分数单独保存在 `scores.json`。2025、2026 年合并为 `202526`，连续账户中途不重置。
+
+##### 月度收益和开仓频率
+
+[实际仓位和开仓频率复核](abupy_ui/crypto/reports/position-frequency.md)按账户权益和保证金分别计算单笔回报，列出触价后的成交去向和持仓时长对照。
+
+第九轮的命令还会在所选输出目录生成可离线打开的 `monthly.html` 和明细 `monthly.csv`。月报针对只延长 ETH 空单的 `eth72`，可比较固定 175 U 保证金上限与按权益 25% 复投，并切换正常、加费、下单延迟、行情参考滞后及三项压力叠加。月报不接触交易密钥。
+
+- 「开仓频率与实际仓位」默认按每次开仓前权益的 25% 计算保证金上限。切换为 175 U 后，保证金占比会随账户权益变化。开仓名义价值等于开仓成交价乘数量，除以 10 得到保证金。单笔账户收益率和保证金收益率分别用开仓前权益和实际保证金作分母。
+- 点选月份可查看触价、仓位占用、冷却、成交和逐笔盈亏。触价后成交按触价日期统计，实际开仓按成交日期统计，延后成交可能跨月。日均按所有自然日计算，约一笔只是比较目标，不会触发下单。
+- `monthly-trades.csv` 每种条件和仓位方案下每笔只导出一次。毛价差减去滑点与取整、手续费，再加带符号的资金费净收入，得到净额。按成交价计算时，滑点已包含在价格里。跨月持仓按「当月贡献」核对网页月净额，避免重复加总整笔净额。
+- 按 UTC 自然月划分，跨月持仓按月末最后一分钟的收盘标记价计入权益，已发生的手续费、减仓和资金费均计入当期。月收益率为该月权益变化除以期初权益。首尾不完整月份保留明细，排除在整月统计之外。
+- 开仓次数只计入场，分批退出不重复计数。无开仓的日期可能仍有持仓。月内回撤以月初权益为起点，跨月回撤见全程统计。
+- 模拟逐仓固定 10 倍、维持保证金率 0.4%，按分钟最不利标记价检查。持仓中缺标记价则相关组不可核验。实际强平会受到交易所、保证金模式和仓位档位影响。历史零强平不能保证未来安全。
+
+#### 第十轮 · 止损与回撤复盘
+
+[详细归因与结果](abupy_ui/crypto/reports/stop-study.md)对比不同止损、单笔预算和浮盈保护。沿用第九轮的原始归档和 ABU 环境，逐笔按最新权益的 25% 计算保证金上限，保留分批止盈。全程离线执行。
+
+```bash
+python3 -m abupy_ui.crypto.stop_study --external-dir /private/tmp/abu-um-archive --output-dir /private/tmp/abu-stop-review
+```
+
+打开输出目录的 `stops.html`，切换正常或压力条件，选择方案及月份，查看初始止损、计划亏损、实际成交和最大回撤区间。逐笔账单在 `stop-trades.csv`。开发期评分在 `development.json`，最近连续账户在 `stops.json`。风险预算按开仓时可见信息估计，实际亏损仍可超出。
+
+#### 第十一轮 · 波段高低点与止盈止损
+
+[波段对照结果](abupy_ui/crypto/reports/pivot-study.md)按入场前已确认的 5 分钟、15 分钟高低点定位止损和首次减半价。沿用第十轮历史归档与 ABU 环境，只做本地模拟。
+
+```bash
+python3 -m abupy_ui.crypto.pivot_study --external-dir /private/tmp/abu-um-archive --output-dir /private/tmp/abu-pivot-review
+```
+
+离线打开 `pivots.html` 查看两笔 ETH 的原始计划和当时已确认的结构点，可切换周期或展开后续行情。图表采用北京时间，账单按 UTC 导出。`pivot-entries.csv` 对每笔原交易分别记录两个周期的极值时间、确认时间、价位和原目标是否达成。`pivots.csv` 汇总各组表现，`pivots-年份.json` 包含逐笔和月度账单。
+
+#### 第十二轮 · 多策略协同与逐笔复核
+
+[组合报告](abupy_ui/crypto/reports/ensemble-study.md)对比预先定义的 16 组和追加的 4 组分场景方案。使用第十一轮的历史归档和原版 ABU 解释器，外层 Python 需要 NumPy、scikit-learn 和 threadpoolctl。全程离线模拟。
+
+```bash
+python3 -m abupy_ui.crypto.ensemble_study --external-dir /private/tmp/abu-um-archive --output-dir /private/tmp/abu-ensemble-review
+```
+
+打开输出目录的 `ensemble.html`，选择「前推首选」「分场景候选」或「原策略」对比正常、延后成交与三重压力。点击月份筛选开仓，勾选「只看仓位、退出或入场有调整的交易」查看模型判断。前两种方案还会逐次撤销调整并重算后续交易。星号标记对最终净利影响最大的两次正向调整。
+
+`ensemble.csv` 汇总连续账户，`ensemble-trades.csv` 导出成交、费用和判断依据。每组、每个成交条件均独立回放，不要跨组合累加净额。`ensemble-development.json` 保存逐年验证与排名，`ensemble.json` 保存完整复盘数据。没有改动实盘或前向模拟的下单逻辑。
+
+#### 币安 700 U 实时前向模拟
+
+独立的[实时面板](http://127.0.0.1:8877/)跟踪第十二轮“分场景降仓与延长”（`noG`）候选。BTC、ETH 共用 700 USDT，只读取币安公开实时行情，在本地按后续新报价模拟成交。该账户与原 OKX 前向账本分开，不发送交易所委托。当前机器已安装登录启动及异常退出恢复的后台服务。
+
+账户持久化、费用、运行方式和采样限制见[前向运行说明](abupy_ui/crypto/reports/binance-forward.md)。电脑须保持唤醒和联网；不补造暂停期间的历史成交。
+
+#### 第十三轮 · 风险预算与增频
+
+[研究报告](abupy_ui/crypto/reports/steady-study.md)和[方案说明](abupy_ui/crypto/reports/steady-plan.md)比较 2%、3% 计划风险与新增信号。沿用前面各轮的本地历史归档、未平仓量、标记价和 ABU 解释器，不接触交易账户。
+
+```bash
+python3 -m abupy_ui.crypto.steady_study --external-dir /private/tmp/abu-um-archive --output-dir /private/tmp/abu-steady-review
+```
+
+打开输出目录下的 `steady.html`。点击风险对照表中的方案，切换成交条件、月份和信号类型，展开交易可查入场理由及费用。默认展示本轮测试的四窗口方案，是否通过研究条件在顶部标明。`steady.csv` 为各组汇总，`steady-trades.csv` 为逐笔账单，`steady.json` 和 `steady-年份.json` 分别保存近期与开发期结果。页面中的「只加 1 小时」指只增加该观察窗口的减仓反转信号，实际入场仍按 5 分钟线判断。
 
 #### 复现入场与成本对照
 

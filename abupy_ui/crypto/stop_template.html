@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ABU · 止损与回撤复盘</title>
+<style>
+:root{--ink:#122d3b;--muted:#516775;--line:#dee8e9;--good:#00765c;--bad:#af3724;--blue:#1858a1}
+*{box-sizing:border-box}body{margin:0;font:14px/1.65 system-ui,"PingFang SC",sans-serif;background:#f3f7f7;color:var(--ink);font-variant-numeric:tabular-nums}
+main{max-width:1190px;margin:auto;padding:28px 20px 70px}header,.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:9px}
+h1,h2,p{margin:0}h1{font-size:29px}h2{font-size:18px}p,small,label{color:var(--muted)}.brand{font-weight:700;color:var(--blue);letter-spacing:2px;font-size:12px}
+section{margin-top:18px;padding:20px;background:white;border:1px solid var(--line);border-radius:14px}section p{margin-top:9px}
+button,select{font:inherit;color:inherit;background:#fff;border:1px solid #bdcfd5;border-radius:7px;padding:6px 9px;cursor:pointer}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:right;margin:10px 0}
+th,td{padding:8px;border-bottom:1px solid var(--line)}th{font-size:12px;font-weight:550;color:var(--muted)}th:first-child,td:first-child{text-align:left}
+#plans tr{cursor:pointer}#plans tr:hover,#plans tr.active{background:#e8f3f9}#plans button{border:0;background:transparent;padding:0 3px;color:var(--blue);font-weight:650}
+b{font-weight:650}.neg{color:var(--bad)}.pos{color:var(--good)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:13px;margin-top:12px;padding:14px;background:#f3f7f9;border-radius:9px}
+.grid b{font-size:21px;display:block}.grid small{display:block;font-size:12px}
+#months{display:grid;grid-template-columns:repeat(12,minmax(66px,1fr));gap:6px;margin:14px 0 7px;min-width:860px}
+#months button{padding:6px 1px;border-color:transparent;font-size:12px;background:#f3f6f8}#months button.pos{background:#e7f6f0}#months button.neg{background:#fff0ec}
+#months button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}#months b{display:block}
+#monthNet{font-weight:650;color:var(--ink)}#warning{color:var(--bad)}
+@media(max-width:740px){main{padding:16px 10px}section{padding:13px}.grid{grid-template-columns:1fr 1fr;gap:9px}.grid b{font-size:17px}h1{font-size:24px}}
+</style>
+<main>
+<header><div><div class="brand">ABU　/　BTC + ETH　/　离线研究</div><h1>止损与回撤复盘</h1><p>2025-01-03 至 2026-12-13 UTC　·　700 U 起步　·　逐仓 10 倍</p></div>
+<label>成交条件　<select id="scenario"></select></label></header>
+<section>
+<div class="row"><h2>同一笔起始资金，逐笔复投</h2><small>点选方案查看回撤和月度账单</small></div>
+<div class="scroll"><table><thead><tr><th>模拟方案</th><th>净利润 U</th><th>最大回撤</th><th>最差单笔</th><th>月收益中位</th><th>盈利月 / 亏损月</th><th>开仓数</th><th>平均保证金占比</th><th>扣除前五大盈利 U</th></tr></thead><tbody id="plans"></tbody></table></div>
+<p>预算指触及初始止损时的预计亏损占账户权益的比例，含双边模拟滑点和手续费。保证金最多为开仓权益的 25%。资金费和跳空可能使实际亏损超出预算。最后一列仅扣去最大五笔盈利，未重新计算后续仓位。</p>
+<p id="warning"></p>
+</section>
+<div id="view">
+<section>
+<div class="row"><h2 id="title"></h2><small id="freq"></small></div>
+<div class="grid" id="peak"></div>
+<p id="episode"></p><p id="budget"></p>
+</section>
+<section>
+<div class="row"><h2>月度收益率与止损明细</h2><small>选择月份查看当月开仓　·　＊ 表示不完整月份</small></div>
+<div class="scroll"><div id="months"></div></div>
+<p id="monthNet"></p>
+<div class="scroll"><table><thead><tr><th>开仓 · UTC</th><th>方向</th><th>参考价</th><th>ATR14</th><th>初始止损</th><th>止损距离</th><th>计划亏损</th><th>退出</th><th>最后成交</th><th>净额 U</th><th>账户收益率</th></tr></thead><tbody id="orders"></tbody></table></div>
+<p>月净额按月末标记价计入浮盈浮亏。逐笔按开仓月列出完整净额，遇到跨月持仓时，两者可能有差异。止损距离按入场参考价计算。跨月回撤包含浮盈回吐，按分钟收盘和成交权益记录，未涵盖所有盘中波动。</p>
+</section>
+</div>
+<section><h2>回放假设</h2>
+<p>原始止损距离 R 取 3 倍 15 分钟 ATR14 和参考价的 0.9% 中较大者。触及 1R 减半，下一分钟开始保护余仓。浮盈后收紧组在开仓分钟后顺向触及 2/3 R 时，下一分钟将止损移至距离开仓参考价 1/3 R 的亏损侧。亏损后限额组仅在上一笔结算净亏时给下一笔加 3% 预算。</p>
+<p>正常按单边手续费 0.10%、滑点 0.05% 加不利取整，另计历史资金费。三项叠加把手续费升至 0.15%，成交延后一分钟，量价参考滞后从 5 分钟延长到 15 分钟。所有结果均来自已多次研究的历史，未连接实盘，不能保证未来表现。</p>
+</section>
+</main>
+<script>
+const {labels,cases,results}=__REVIEW__
+const $=id=>document.getElementById(id)
+const fmt=x=>x==null?'—':x.toFixed(2), signed=x=>x==null?'—':(x>0?'+':'')+fmt(x), tone=x=>x>0?'pos':x<0?'neg':''
+const date=x=>new Date(x).toISOString().slice(0,16).replace('T',' ')
+const reason={guard:'提前保护',floor:'保护价',stop:'初始止损',timeout:'到期',liquidation:'强平',window_end:'期末',target:'止盈'}
+let plan='original',month='2026-11'
+$('scenario').innerHTML=Object.entries(cases).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')
+const now=()=>results[plan][$('scenario').value]
+function draw(){
+ const scenario=$('scenario').value
+ $('plans').innerHTML=Object.entries(results).map(([key,rows])=>{
+   const r=rows[scenario]
+   if(r.unavailable)return `<tr><td>${labels[key]}</td><td colspan="8">缺少标记价</td></tr>`
+   return `<tr data-plan="${key}" class="${plan===key?'active':''}"><td><button aria-pressed="${plan===key}">${labels[key]}</button></td>
+    <td class="${tone(r.net)}"><b>${signed(r.net)}</b></td><td>${fmt(r.dd)}%</td><td class="neg">${fmt(r.worstPct)}%</td>
+    <td>${signed(r.medianMonth)}%</td><td>${r.positive} / ${r.negative}</td><td>${r.n}</td><td>${fmt(r.averageMargin)}%</td><td class="${tone(r.w5)}">${signed(r.w5)}</td></tr>`
+ }).join('')
+ const r=now()
+ $('view').hidden=!!r.unavailable
+ $('warning').textContent=r.unavailable?'该方案持仓期间缺少标记价，无法核验。':''
+ if(r.unavailable)return
+ const d=r.drawdown
+ $('title').textContent=labels[plan]+' · 最大回撤区间'
+ $('freq').textContent=`日均开仓 ${r.daily.toFixed(3)} 笔　·　${r.wins} 笔净盈利`
+ const tiles=[['峰值权益',fmt(d.peak)+' U',date(d.peakTime)],['谷底权益',fmt(d.trough)+' U',date(d.troughTime)],['峰谷损失',fmt(d.loss)+' U',fmt(d.pct)+'%'],['回到前高',d.recovery?date(d.recovery).slice(0,10):'期内未恢复',d.recovery?date(d.recovery).slice(11)+' UTC':'截至样本结束']]
+ $('peak').innerHTML=tiles.map(([k,v,x])=>`<div><small>${k}</small><b>${v}</b><small>${x}</small></div>`).join('')
+ const between=r.trades.filter(t=>t.entry>=d.peakTime&&t.exit<=d.troughTime)
+ const losses=between.filter(t=>t.net<0),stops=between.filter(t=>t.reason.startsWith('stop'))
+ $('episode').textContent=`峰谷之间完整开平 ${between.length} 笔，其中 ${losses.length} 笔亏损，${stops.length} 笔触及初始止损。峰值和谷底时仍在持有的仓位也会影响回撤。`
+ $('budget').textContent=`最大计划止损 ${fmt(r.maxPlanned)}%，最差单笔 ${fmt(r.worstPct)}%。`+(r.limited?`共 ${r.limited} 笔带风险预算，${r.overBudget} 笔实际亏损超过预算。`:'该组未额外限制单笔计划亏损。')
+ detail()
+}
+function detail(){
+ const r=now(),m=r.months.find(x=>x.month===month)||r.months.at(-1)
+ month=m.month
+ $('months').innerHTML=r.months.map(x=>`<button data-month="${x.month}" aria-pressed="${x.month===month}" class="${tone(x.net)}">${x.month.slice(2)}${x.complete?'':'*'}<b>${signed(x.pct)}%</b></button>`).join('')
+ $('monthNet').textContent=`${month}　月初 ${fmt(m.open)} U　月末 ${fmt(m.close)} U　净额 ${signed(m.net)} U　月内回撤 ${fmt(m.dd)}%　开仓 ${m.entries} 笔`
+ $('orders').innerHTML=r.trades.filter(t=>t.entry>=m.start&&t.entry<m.end).map(t=>{
+    const why=reason[t.reason.replace(/_gap$/,'')]||t.reason
+    return `<tr><td>${date(t.entry).slice(5)}</td><td>${t.symbol} ${t.direction==='long'?'多':'空'}</td>
+      <td>${fmt(t.reference)}</td><td>${fmt(t.atr)}</td><td>${fmt(t.stop)}</td><td>${fmt(100*Math.abs(t.stop/t.reference-1))}%</td><td>${fmt(t.riskPct)}%</td>
+      <td>${t.partQ?'减半后':''}${why}${t.reason.endsWith('_gap')?' · 跳空':''}</td><td>${fmt(t.exitPrice)}</td><td class="${tone(t.net)}">${signed(t.net)}</td><td class="${tone(t.net)}">${signed(t.accountPct)}%</td></tr>`
+ }).join('')||'<tr><td colspan="11">本月无新开仓</td></tr>'
+}
+$('plans').addEventListener('click',e=>{const t=e.target.closest('[data-plan]');if(t){plan=t.dataset.plan;draw()}})
+$('months').addEventListener('click',e=>{const t=e.target.closest('[data-month]');if(t){month=t.dataset.month;detail()}})
+$('scenario').addEventListener('change',draw)
+draw()
+</script>
+</html>

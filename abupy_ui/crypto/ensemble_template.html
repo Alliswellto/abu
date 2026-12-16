@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ABU · 合约组合复核</title>
+<style>
+:root{color-scheme:light;--ink:#182e41;--muted:#536779;--line:#dae3e9;--blue:#2459a6;--pale:#eaf2fd;--green:#03745e;--red:#b63a31;--bar:#2b66ad;--ref:#a6b7c8}
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7f9;color:var(--ink);font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1248px;margin:auto;padding:28px 24px 40px}
+header,.row,.controls,.segments,.legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.row{justify-content:space-between}
+.brand{font-size:12px;color:var(--blue);font-weight:700;letter-spacing:.11em}
+h1,h2,h3,p{margin:0}h1{font-size:28px;letter-spacing:-.02em}h2{font-size:18px}h3{font-size:16px}
+small,.sub,footer,summary span{font-size:13px;color:var(--muted);font-weight:400}
+button,select,summary{font:inherit;color:inherit;cursor:pointer}
+button,select,.segments{background:#fff;border:1px solid var(--line);border-radius:9px}
+button,select{padding:7px 12px;max-width:100%}button:hover,summary:hover,button[aria-pressed=true]{color:var(--blue);background:var(--pale)}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+button:disabled{opacity:.5;cursor:default}select{height:40px;max-width:min(310px,85vw)}
+.segments{gap:3px;padding:3px}.segments button{padding:5px 11px;border:0;border-radius:6px}.segments button[aria-pressed=true]{background:var(--ink);color:white}
+section,details,.cards article{margin-top:15px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:17px 20px;min-width:0}
+details{padding:10px 16px}summary{font-weight:600}summary span{margin-left:10px}
+#note{margin-top:10px}.label,.tag{display:inline-block;padding:2px 7px;color:var(--blue);background:var(--pale);border-radius:5px;font-weight:550;font-size:12px}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.cards strong{display:block;font-size:clamp(21px,2.3vw,30px);letter-spacing:-.025em;line-height:1.45;white-space:nowrap}
+.cards p{font-size:13px}.cards .sub{margin-top:4px}
+.up{color:var(--green)}.down{color:var(--red)}
+.scroll{overflow:auto;overscroll-behavior:contain}
+table{border-collapse:collapse;width:100%;text-align:right;font-size:13px}
+th,td{padding:8px;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{font-weight:500;color:var(--muted);background:#f5f8fa}td:first-child,th:first-child{text-align:left}
+tr:last-child td{border-bottom:0}tr.active{background:#f0f6fd}
+#ranking{margin-top:12px;max-height:315px}#ranking th{position:sticky;top:0}
+#ranking button{padding:3px 8px;font-weight:550}#ranking .tag{margin-left:6px}
+.legend{font-size:13px;color:var(--muted);gap:14px}.legend i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;background:var(--bar)}.legend i.ref{background:var(--ref)}
+#metrics{margin:6px 0 12px}#months{display:flex;min-width:100%;width:max-content;margin-bottom:3px}
+.month{padding:4px 0 6px;border:0;border-radius:6px;font-size:12px;flex:1 0 40px;color:var(--muted);background:transparent}
+.plot{display:block;position:relative;height:124px;margin-bottom:4px;background:linear-gradient(transparent calc(50% - .5px),#ccd8e3 calc(50% - .5px),#ccd8e3 calc(50% + .5px),transparent calc(50% + .5px))}
+.plot i{position:absolute;left:calc(50% - 10px);width:9px;background:var(--ref)}
+.plot i.now{left:calc(50% + 1px);background:var(--bar)}
+#monthDetail,.decision{border-radius:9px;background:#f3f7fb;padding:10px 12px;margin:8px 0}
+#monthDetail{display:flex;flex-wrap:wrap;align-items:center;gap:3px 18px;font-size:13px;min-height:46px}
+#monthDetail span{white-space:nowrap}
+.ledger{display:grid;grid-template-columns:minmax(300px, .88fr) minmax(400px,1.12fr);gap:18px;margin-top:13px;align-items:start}
+#list{max-height:540px;border:1px solid var(--line);border-radius:10px}
+.trade{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 10px;width:100%;text-align:left;border:0;border-radius:0;border-bottom:1px solid var(--line);padding:10px 13px}
+.trade:last-child{border:0}.trade[aria-pressed=true]{box-shadow:inset 3px 0 0 var(--blue)}
+.trade :nth-child(even){text-align:right}.trade b{font-size:15px}
+#detail{min-width:0}#detail .row{gap:4px}#detail table{margin:8px 0}
+.decision{background:var(--pale);color:#244672;overflow-wrap:anywhere}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.facts div{border-left:2px solid var(--line);padding-left:9px}
+.facts b{display:block}.gap{margin-top:8px}.empty{padding:14px 8px;color:var(--muted)}
+footer{margin:14px 2px}.mobile{display:none}
+@media(max-width:960px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.ledger{grid-template-columns:1fr}#list{max-height:226px}.mobile{display:inline}}
+@media(max-width:620px){main{padding:16px 10px 24px}h1{font-size:24px}section,details,.cards article{padding:12px;margin-top:10px}.controls,.row{gap:7px}.cards{gap:0 8px}.cards .sub,.cards p{font-size:12px}.cards strong{font-size:clamp(16px,4.9vw,23px)}.segments button{padding:5px 8px}summary span{display:block;margin-left:0}.trade{padding:9px}th,td{padding:7px 5px}.facts{gap:4px}.facts div{padding-left:5px}.facts small{font-size:12px}.decision{font-size:13px}}
+</style>
+<main>
+<header>
+  <div><p class="brand">ABU　/　BTC · ETH 永续合约</p><h1>组合策略复核</h1></div>
+  <p class="sub">2025-01-03 至 2026-12-13　·　710 天　·　UTC<br>初始权益 700 U　·　10 倍杠杆　·　权益 25% 保证金上限</p>
+</header>
+<section>
+  <div class="row">
+    <div class="controls">
+      <label for="plan">查看方案</label><select id="plan" autocomplete="off"></select>
+      <button id="reset">前推首选</button>
+      <button id="compare">分场景候选</button>
+      <button id="original">原策略</button>
+    </div>
+    <div class="segments" id="cases" role="group" aria-label="成交条件">
+      <button data-case="base">正常</button><button data-case="nextOpen">延后成交</button><button data-case="allShock">三重压力</button>
+    </div>
+  </div>
+  <p id="note" class="sub"></p>
+  <p id="policy" class="gap"></p>
+</section>
+<div class="cards" id="cards" aria-live="polite"></div>
+<section id="annualBox">
+  <div class="row"><h2>此前各年表现 <small>净收益 U</small></h2><span class="sub">每年从 700 U 开始，使用当前成交条件</span></div>
+  <div class="scroll gap" id="annual"></div>
+</section>
+<details>
+  <summary>查看开发期排名 <span id="picked"></span></summary>
+  <p class="sub gap">2022–2024 年逐年前推验证，限最初的 16 组，后续 4 组单独列作探索。联合评分综合收益与回撤，每年取三种条件中的最低分，再取三年平均。分数越高越好，评分不代表成功率。盈利月只统计正常条件，最大回撤取三年、三种条件中的最高值。点击方案名可查看同一方案的 710 天复核。</p>
+  <div id="ranking" class="scroll"></div>
+</details>
+<section>
+  <div class="row">
+    <h2>月度净收益 <small>U</small></h2>
+    <div class="legend"><span><i class="ref"></i>原版</span><span><i></i>当前方案</span>
+      <select id="period" aria-label="筛选开仓月份" autocomplete="off"></select>
+    </div>
+  </div>
+  <div class="sub" id="metrics"></div>
+  <div class="scroll"><div id="months"></div></div>
+  <div id="monthDetail" aria-live="polite"></div>
+  <p class="sub"><span class="mobile">横滑查看更多月份。</span>点击柱形筛选当月开仓，再点一次恢复全部。零线上方为盈利，下方为亏损。带 * 的月份未覆盖整月。跨月仓位按月末权益分摊，逐单明细按开仓月显示全笔净额。</p>
+</section>
+<section>
+  <div class="row"><h2>逐单复盘 <small id="count"></small></h2><span class="sub"><label><input type="checkbox" id="adjusted"> 只看仓位、退出或入场有调整的交易</label></span></div>
+  <p class="decision" id="sensitivity" hidden></p>
+  <div class="ledger"><div id="list" class="scroll" role="group" aria-label="交易列表"></div><div id="detail" aria-live="polite"></div></div>
+</section>
+<footer>本地历史回放，双币共用一个仓位。正常单边手续费 0.10%，模拟滑点 0.05% 加不利取整，计入资金费。剔除前五笔指直接扣除五笔最大盈利，后续仓位不重算。模型预测按信号时的信息展示，不保证未来收益。</footer>
+</main>
+<script>
+const data=__ENSEMBLE__;
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const ok=Number.isFinite;
+const val=(v,d=2,sign=false,unit='')=>ok(v)?(sign&&v>0?'+':'')+v.toFixed(d)+unit:'—';
+const amount=v=>val(v,2,true,' U');
+const rate=v=>val(v,2,true,'%');
+const drawdown=v=>val(v,2,false,'%');
+const color=v=>v>0?'up':v<0?'down':'';
+const time=t=>ok(t)?new Date(t).toISOString().slice(0,16).replace('T',' '):'—';
+const option=(v,label)=>'<option value="'+esc(v)+'">'+esc(label)+'</option>';
+const blank=s=>'<div class="empty">'+esc(s)+'</div>';
+const plans=Object.keys(data.results||{});
+const label=k=>data.labels?.[k]??(k==='base'?'原版':k||'—');
+const selected=plans.includes(data.selected)?data.selected:plans[0]||'';
+const scenarios={base:'正常触价成交',nextOpen:'触价后推迟至下一分钟开盘成交',allShock:'单边手续费升至 0.15%，参考滞后由 5 分钟增至 15 分钟，延至下一分钟开盘成交'};
+const origin={core:'多窗口突破',early:'波动自适应突破',retest:'放量后缩量回踩 VWAP'};
+const actions={normal:'原管理',guard:'收紧止损',extend:'延长持仓'};
+const reasons={stop:'止损',floor:'余仓触及开仓价保护',guard:'收紧止损后退出',target:'止盈',timeout:'持仓到期',window_end:'复核期结束',liquidation:'强平'};
+function exitLabel(key=''){
+  const root=key.replace(/_gap$/,'');
+  return (reasons[root]||root||'—')+(key===root?'':'（跳空）');
+}
+let plan=selected,scenario='base',month='',rows=[],current={},base={},months=[],refs=new Map();
+$('plan').innerHTML=plans.map(k=>option(k,label(k))).join('');
+$('plan').onchange=()=>changePlan($('plan').value);
+$('reset').onclick=()=>changePlan(selected);
+$('compare').onclick=()=>changePlan('noG');
+$('original').onclick=()=>changePlan('base');
+$('adjusted').onchange=()=>selectMonth(month);
+$('cases').onclick=e=>{
+  const k=e.target.dataset.case;
+  if(k){scenario=k;render()}
+};
+$('ranking').onclick=e=>{
+  const k=e.target.dataset.plan;
+  if(plans.includes(k))changePlan(k);
+};
+$('period').onchange=()=>selectMonth($('period').value);
+$('months').onclick=e=>{
+  const k=e.target.closest('button')?.dataset.month;
+  if(k)selectMonth(month===k?'':k);
+};
+$('list').onclick=e=>{
+  const b=e.target.closest('button');
+  if(b)showTrade(Number(b.dataset.index));
+};
+
+function changePlan(k){
+  plan=k;
+  if(!data.results?.[plan]?.[scenario])scenario='base';
+  render();
+}
+function render(){
+  current=data.results?.[plan]?.[scenario]||{};
+  base=data.results?.base?.[scenario]||{};
+  $('plan').value=plan;
+  $('plan').disabled=!plans.length;
+  $('reset').disabled=plan===selected;
+  $('compare').disabled=!plans.includes('noG')||plan==='noG';
+  $('original').disabled=!plans.includes('base')||plan==='base';
+  if(plan==='base')$('adjusted').checked=false;
+  $('adjusted').disabled=plan==='base';
+  for(const b of $('cases').children){
+    b.setAttribute('aria-pressed',b.dataset.case===scenario);
+    b.disabled=!data.results?.[plan]?.[b.dataset.case];
+  }
+  $('note').textContent=scenarios[scenario]+'。'+(plan==='base'?'当前查看原版。':'对照为相同成交条件下的原版。')+
+    (current.unavailable?' 该结果不可用，'+current.unavailable:!ok(current.net)?' 暂无复核数据。':'');
+  const extra=data.followups?.includes(plan);
+  const policy=plan==='base'?'多窗口放量突破，触及首个目标减半，余仓保护价移至开仓成交价。':
+    plan==='R'?'原信号的两个模型均预估净收益非正，或其中一个非正且首个目标前有波段阻挡时，计划风险上限降至权益的 3%。':
+    extra?'根据已确认的 15 分钟波段分工。'+
+       (plan==='noR'?'':'首个目标内有阻挡且两个模型都不看好时，计划风险限为 3%。')+
+       (plan==='noG'?'保留原止损和分批止盈。':'有阻挡且两个模型都看好提前保护时，收紧止损。')+
+       (plan==='noX'?'':'无近端阻挡、另一币种同向且两个模型都看好延长时，才延长持仓。'):
+    '选择一笔交易，可查看入场依据和两个模型对各退出方案的判断。';
+  $('policy').textContent=(extra?'追加探索，已看过近期行情，未参与排名。':plan===selected?'前推验证首选。':'')+policy;
+  const years=Object.entries(data.validation||{});
+  $('annualBox').hidden=!years.length;
+  $('annual').innerHTML='<table><thead><tr><th>年份</th><th>当前方案</th><th>原策略</th><th>净利差额</th><th>当前回撤</th><th>原回撤</th></tr></thead><tbody>'+
+    years.map(([year,v])=>{
+      const a=v[plan]?.[scenario],b=v.base?.[scenario],diff=a?.net-b?.net;
+      return '<tr><td>'+esc(year)+'</td><td>'+amount(a?.net)+'</td><td>'+amount(b?.net)+'</td><td class="'+color(diff)+'">'+amount(diff)+'</td><td>'+drawdown(a?.dd)+'</td><td>'+drawdown(b?.dd)+'</td></tr>';
+    }).join('')+'</tbody></table>';
+  const specs=[['net','净收益',amount],['dd','最大回撤',drawdown],['daily','日均开仓',x=>val(x,3,false,' 笔')],['w5','剔除最大五笔盈利后',amount]];
+  $('cards').innerHTML=specs.map(([k,title,fmt])=>{
+    const x=current[k],b=base[k],diff=ok(x)&&ok(b)?x-b:null;
+    const cash=k==='net'||k==='w5';
+    const change=k==='daily'?'共 '+(current.n??'—')+' 笔 · 原版 '+(base.n??'—')+' 笔':
+      '差额 '+(k==='dd'?val(diff,2,true,' 个百分点'):amount(diff));
+    return '<article><p>'+title+'</p><strong class="'+(cash?color(x):'')+'">'+fmt(x)+'</strong>'+
+      '<div class="sub">原版 '+fmt(b)+'</div><p class="'+(k==='daily'?'':color(k==='dd'?-diff:diff))+'">'+change+'</p></article>';
+  }).join('');
+  const judged=(current.trades||[]).filter(t=>ok(t.without));
+  const helped=judged.filter(t=>current.net>t.without).length;
+  const best=judged.filter(t=>t.bestTwo).map(t=>time(t.entry).slice(0,10)+' '+t.symbol).join('、');
+  const pair=current.withoutBestTwo;
+  $('sensitivity').hidden=!ok(pair);
+  $('sensitivity').textContent=ok(pair)?'全期逐次撤销 '+judged.length+' 次调整并重新回放，其中 '+helped+' 次调整提高了最终净利。若同时撤销贡献最大的两次（★ '+best+'），全期净利为 '+amount(pair)+'，相对原策略 '+amount(pair-base.net)+'。这是事后敏感性检查。':'';
+  renderRanking();
+  months=current.months||[];
+  refs=new Map((base.months||[]).map(m=>[m.month,m]));
+  if(!months.some(m=>m.month===month))month='';
+  const stats=r=>'盈利 '+(r.positive??'—')+' 个月 · 亏损 '+(r.negative??'—')+' 个月 · 月收益率中位数 '+rate(r.medianMonth);
+  $('metrics').textContent='完整月　当前 '+stats(current)+'　｜　原版 '+stats(base);
+  $('period').innerHTML=option('','全部月份')+months.map(m=>option(m.month,m.month+(m.complete?'':' *'))).join('');
+  renderChart();
+  selectMonth(month);
+}
+function renderRanking(){
+  $('picked').textContent='开发期选定 · '+label(selected);
+  const ranking=[...(data.ranking||[])].sort((a,b)=>(b.score??-Infinity)-(a.score??-Infinity));
+  $('ranking').innerHTML=ranking.length?'<table><thead><tr><th>方案</th><th>联合评分</th><th>盈利月</th><th>最大回撤</th></tr></thead><tbody>'+
+    ranking.map(r=>'<tr class="'+(plan===r.name?'active':'')+'"><td><button data-plan="'+esc(r.name)+'" '+(plans.includes(r.name)?'':'disabled')+'>'+esc(label(r.name))+'</button>'+
+      (r.name===selected?'<span class="tag">开发期选定</span>':'')+'</td><td>'+val(r.score,3)+'</td><td>'+(r.positive??'—')+'</td><td>'+drawdown(r.worstDD)+'</td></tr>').join('')+'</tbody></table>':blank('暂无开发期排名。');
+}
+function renderChart(){
+  const max=Math.max(.01,...months.flatMap(m=>[m.net,refs.get(m.month)?.net]).filter(ok).map(Math.abs));
+  const bar=(v,cls)=>!ok(v)||!v?'':'<i class="'+cls+'" style="'+(v>0?'bottom':'top')+':50%;height:'+Math.max(1,Math.abs(v)/max*48)+'%"></i>';
+  $('months').innerHTML=months.map(m=>{
+    const b=refs.get(m.month)?.net;
+    const tip=esc(m.month+'　当前 '+amount(m.net)+'　原版 '+amount(b));
+    return '<button class="month" data-month="'+esc(m.month)+'" aria-label="'+tip+'" title="'+tip+'"><span class="plot">'+
+      bar(b,'ref')+bar(m.net,'now')+'</span>'+esc(m.month.slice(2).replace('-','/'))+(m.complete?'':'*')+'</button>';
+  }).join('')||blank('暂未生成月度结果。');
+}
+function selectMonth(k){
+  month=k;
+  $('period').value=k;
+  for(const b of $('months').children)b.setAttribute('aria-pressed',b.dataset.month===k);
+  const m=months.find(x=>x.month===k);
+  const b=refs.get(k);
+  $('monthDetail').innerHTML=m?
+    '<b>'+esc(k)+'</b><span class="'+color(m.net)+'">当前 '+amount(m.net)+'（'+rate(m.pct)+'）</span>'+
+    '<span>原版 '+amount(b?.net)+'（'+rate(b?.pct)+'）</span><span>月内回撤 '+drawdown(m.dd)+'</span>'+
+    '<span>开仓 '+(m.entries??'—')+' 笔</span><span>权益 '+val(m.open)+' → '+val(m.close)+' U</span>':
+    '<b>整个复核期</b><span>盈利 '+(current.wins??'—')+' 笔 / 共 '+(current.n??'—')+' 笔</span><span>原版盈利 '+(base.wins??'—')+' 笔 / 共 '+(base.n??'—')+' 笔</span>'+
+    '<span>最差单笔占权益 '+rate(current.worstPct)+' · 原版 '+rate(base.worstPct)+'</span>';
+  rows=(current.trades||[]).filter(t=>!m||(ok(m.start)&&ok(m.end)?t.entry>=m.start&&t.entry<m.end:time(t.entry).startsWith(k))).sort((a,b)=>b.entry-a.entry);
+  const changed=t=>ok(t.capPct)||t.action!=='normal'||t.source!=='core';
+  if($('adjusted').checked)rows=rows.filter(changed);
+  $('count').textContent=(k||'全部月份')+' · '+rows.length+' 笔';
+  $('list').innerHTML=rows.map((t,i)=>'<button class="trade" data-index="'+i+'"><b>'+esc(t.symbol)+' · '+(t.direction==='long'?'做多':'做空')+
+    '　'+(t.bestTwo?'★ ':'')+(ok(t.capPct)?'限仓 · ':'')+esc(actions[t.action]||t.action)+'</b><b class="'+color(t.net)+'">'+amount(t.net)+'</b><small>'+time(t.entry)+'</small><small>'+rate(t.accountPct)+'</small></button>').join('')||blank('该范围没有开仓记录。');
+  $('list').scrollTop=0;
+  showTrade(0);
+}
+function showTrade(i){
+  const t=rows[i];
+  if(!t){$('detail').innerHTML=blank('选择其他月份或方案查看交易详情。');return}
+  for(const el of $('list').children)el.setAttribute('aria-pressed',Number(el.dataset.index)===i);
+  const d=t.detail||{},action=t.action;
+  const modelRows=[['edge','原管理净收益率','%'],['guard','收紧止损增益',''],['extend','延长持仓增益','']].map(([k,name,unit])=>{
+    const a=d[k]||[];
+    const picked=action===(k==='edge'?'normal':k);
+    return '<tr class="'+(picked?'active':'')+'"><td>'+name+'</td>'+[0,1].map(j=>'<td>'+val(a[j],3,true,unit)+'</td>').join('')+'</tr>';
+  }).join('');
+  const ethShort=String(t.symbol).startsWith('ETH')&&t.direction==='short';
+  const mode=action==='guard'?'顺向触及 ⅔ R 后，止损与参考价的距离缩至 ⅓ R。':action==='extend'?'将持仓上限从 24 小时延至 48 小时。':'持仓上限 '+(ethShort?'72':'24')+' 小时。';
+  const cap=ok(t.capPct)?'计划风险上限为开仓前权益的 '+val(t.capPct,1,false,'%')+'，实际亏损可能超过预算。':'未额外限制计划风险。';
+  const contribution=ok(t.without)?'<p class="decision">仅撤销这次调整，重算后续仓位和成交，全期净收益为 '+amount(t.without)+'。本次调整对最终净利的影响为 <b class="'+color(current.net-t.without)+'">'+amount(current.net-t.without)+'</b>。各次影响包含复投，不能直接相加。</p>':'';
+  const fact=(name,v)=>'<div><small>'+name+'</small><b>'+v+'</b></div>';
+  $('detail').innerHTML='<div class="row"><h3>'+esc(t.symbol)+' · '+(t.direction==='long'?'做多':'做空')+'　'+esc(origin[t.source]||t.source)+'</h3>'+
+    '<span class="label">'+esc(actions[action]||action)+'</span></div>'+
+    '<p class="sub">'+time(t.entry)+' → '+time(t.exit)+' UTC　·　'+esc(exitLabel(t.reason))+'</p>'+
+    '<div class="decision">'+(d.why?esc(d.why)+'<br>':'')+mode+cap+'</div>'+
+    '<div class="facts">'+fact('开仓价',val(t.price))+fact('初始止损',val(t.stop))+fact('第一目标',val(t.target))+'</div>'+
+    '<div class="facts">'+fact('保证金占比',drawdown(t.marginPct))+fact('计划风险',drawdown(t.riskPct))+fact('平仓价',val(t.exitPrice))+'</div>'+
+    '<div class="scroll"><table><thead><tr><th>模型预测</th><th>直方图梯度提升</th><th>极端随机树</th></tr></thead><tbody>'+modelRows+'</tbody></table></div>'+
+    '<p class="sub">蓝底标记本笔管理方式。首行按训练时参考仓位估算账户收益率，另两行是相对原退出方式的增益，单位为百分点。'+
+    (plan==='base'?'原版不按模型改动退出。':'只比较方案启用的退出动作。两模型均预测正增益才可采用。若两项都满足，比较各项中较低的预测值，取较高者。')+
+    (ethShort?'ETH 空单保持 72 小时上限，不参与延长。':'')+'</p>'+
+    '<div class="facts">'+fact('前方空间',d.space===null?'无已确认价位':val(d.space,2,false,' R'))+
+      fact('近 1 小时量比',val(d.flow,2,false,' 倍'))+fact('另一币种同向涨跌',rate(d.peer))+'</div>'+
+    '<p class="sub">前方空间按信号触发价到已确认的 15 分钟波段价位估算，1 R 取当时的原始止损距离。跳空或延迟成交后目标可能偏移。另一币种近一小时的涨跌按本笔方向换算，正值表示同向。触及 1 R 目标后减半并保护余仓。</p>'+
+    '<p class="gap">实际净收益 <b class="'+color(t.net)+'">'+amount(t.net)+'</b>　占开仓前权益 <b>'+rate(t.accountPct)+'</b></p>'+contribution;
+}
+render();
+</script>
+</html>

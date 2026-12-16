@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ABU · 合约月报</title>
+<style>
+:root{color-scheme:light;--ink:#142a38;--muted:#536875;--sub:#f4f7f9;--line:#dde5ea;--a:#1965b4;--b:#00826e;--neg:#bc3c26}
+*{box-sizing:border-box}
+body{margin:0;background:var(--sub);color:var(--ink);font:14px/1.6 system-ui,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1190px;margin:auto;padding:32px 22px 60px}
+header,.row,nav,.legend{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+small,p,summary{color:var(--muted)}small{font-size:13px}h1,h2,p{margin:0}h1{font-size:29px;letter-spacing:.02em}h2{font-size:17px;font-weight:670}
+.tag{font-weight:750;font-size:12px;letter-spacing:.13em;color:var(--a)}
+select,button{font:inherit;color:inherit;background:white;border:1px solid #bdcdd6;padding:6px 10px;border-radius:7px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+section,.card{background:white;border:1px solid var(--line);padding:20px;border-radius:14px;margin-top:18px}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.a{color:var(--a)}.b{color:var(--b)}.neg{color:var(--neg)}
+.card{border-top:3px solid currentColor}.card b{font-size:27px;letter-spacing:-.03em}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px;color:var(--ink)}
+.stats strong{display:block;font-size:17px}
+.legend{justify-content:flex-start;margin:10px 0;font-size:13px}.dot{display:inline-block;width:10px;height:10px;background:currentColor;border-radius:3px;margin-right:6px}
+.scroll{overflow-x:auto}.plot{display:flex;gap:3px;height:237px;min-width:760px;position:relative;padding-left:58px;margin-top:8px}
+.hline{position:absolute;left:56px;right:0;border-top:1px dashed var(--line);pointer-events:none}.hline.zero{border-top:1px solid #8195a3}
+.hline span{position:absolute;text-align:right;width:52px;left:-59px;top:-11px;font-size:11px;color:var(--muted)}
+.column{padding:0;position:relative;flex:1;display:block;border:none;border-radius:4px;background:transparent}
+.column.selected,.column:hover{background:rgba(104,139,159,.11)}
+.column i{position:absolute;width:33%;background:currentColor;border-radius:2px}.column i.a{left:14%}.column i.b{right:14%}
+.column span{position:absolute;bottom:1px;left:50%;transform:translateX(-50%);font-size:11px;white-space:nowrap}
+.column.partial i{opacity:.52}.column.selected span{font-weight:800}
+#detail{padding:10px 13px;background:var(--sub);border-radius:8px;margin-top:10px;font-size:14px}
+table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:right;margin-top:12px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line)}th{font-size:13px}
+th:first-child,td:first-child{text-align:left}thead tr:first-child th:not(:first-child){text-align:center}
+tbody tr:hover,tr.active{background:#eaf3fa}td:nth-child(4),td:nth-child(8){font-weight:650}
+label{cursor:pointer}input{vertical-align:middle;accent-color:var(--a)}.note{font-size:13px;margin-top:12px}#risk{margin:7px 0;color:var(--ink)}
+#auditStats{grid-template-columns:repeat(auto-fit,minmax(125px,1fr));background:var(--sub);border-radius:8px;padding:12px}
+#orderTable th{text-align:right}#orderTable th:first-child{text-align:left}
+#orderTable small{display:block;font-size:12px}#orderTable td:last-child{font-weight:700}
+#flow,#attribution{margin-top:12px;color:var(--ink)}#flow b{white-space:nowrap}
+@media(max-width:820px){main{padding:16px 12px}.cards{grid-template-columns:1fr;gap:0}.card,section{padding:14px}.stats strong{font-size:15px}.stats small{font-size:11px}.card b{font-size:22px}h1{font-size:24px}}
+</style>
+<main>
+<header>
+<div><div class="tag">ABU　/　BTC · ETH　/　离线模拟</div>
+<h1>合约月报</h1><p id="period"></p></div>
+<label>成交条件　<select id="case"><option value="base">正常</option><option value="fee">仅加费</option><option value="nextOpen">仅延后成交</option><option value="late">仅量价参考滞后</option><option value="allShock">三项压力叠加</option></select></label>
+</header>
+<div id="warning" role="status"></div>
+<div id="content">
+<div id="cards" class="cards"></div>
+<section>
+<div class="row"><h2>逐月变化</h2><nav aria-label="图表指标">
+<button data-field="pct" aria-pressed="true">收益率</button><button data-field="net" aria-pressed="false">净收益</button><button data-field="dd" aria-pressed="false">月内回撤</button></nav></div>
+<div class="legend"><span class="a"><i class="dot"></i>固定 175 U 上限</span><span class="b"><i class="dot"></i>权益 25% 上限</span><small>＊ 不完整月</small></div>
+<div class="scroll"><div id="plot" class="plot" aria-label="各月表现，点选月份查看数值"></div></div>
+<div id="detail" aria-live="polite"></div>
+<p id="freq" class="note"></p>
+</section>
+<section>
+<div class="row"><h2>开仓频率与实际仓位</h2>
+<label>保证金　<select id="size"><option value="reinvest" selected>每次按权益 25%</option><option value="fixed">固定上限 175 U</option></select></label></div>
+<div class="stats" id="auditStats"></div>
+<p id="flow"></p>
+<p class="note">日均按全部自然日计算，参照目标为长期约 1 笔 / 天。允许一天多笔或空仓。每条信号只计首次触价，连续信号可能对应同一波行情。触价按发生日统计，延后成交可能跨月。</p>
+</section>
+<section>
+<div class="row"><h2 id="tradeTitle"></h2><small>点选上方柱形或下方月份切换</small></div>
+<p id="monthFlow" class="note"></p><p id="attribution"></p>
+<div class="scroll">
+<table id="orderTable"><thead><tr><th>开仓 · UTC</th><th>开仓前权益 U</th><th>保证金 U<br>占权益</th><th>名义价值 U<br>相对权益</th><th>退出方式</th><th>整笔净额 U</th><th>保证金收益率</th><th>账户收益率</th><th>当月贡献 U</th></tr></thead>
+<tbody id="positions"></tbody></table>
+</div>
+<p class="note">10 倍逐仓，名义价值按开仓成交价和数量计算。整笔净额已扣手续费和滑点，包含资金费。整笔收益率分别用开仓保证金和开仓前权益计算。跨月持仓会在涉及的月份列出，只有最后一列按当月标记价变化拆分，合计等于月净收益。</p>
+</section>
+<section><h2>逐仓强平风险</h2><p id="risk"></p>
+<p>10 倍逐仓，维持保证金率在模型中固定为 0.4%，不自动追加保证金。按整分钟最不利标记价估算，无法确认分钟内成交与极值的先后。实际档位、费用、跳空和流动性可能改变结果。历史未触发强平也无法保证未来安全。</p>
+</section>
+<section>
+<div class="row"><h2>月度账本</h2><label><input id="complete" type="checkbox"> 只列完整月</label></div>
+<div class="scroll">
+<table><thead><tr><th rowspan="2">月份 · UTC</th><th rowspan="2">开仓</th><th colspan="4" class="a">固定上限 · 175 U</th><th colspan="4" class="b">复投上限 · 权益 25%</th></tr>
+<tr><th>净额 U</th><th>收益率</th><th>月末权益 U</th><th>月内回撤</th><th>净额 U</th><th>收益率</th><th>月末权益 U</th><th>月内回撤</th></tr></thead>
+<tbody id="body"></tbody></table></div>
+<p class="note">开仓列依次列出固定和复投两组，次数相同时只显示一个数。分批减仓不重复计数。月末按标记价核算未平仓部分，收益率以当月期初权益为分母。月内回撤从月初重新跟踪权益峰值，全程回撤跨月计算。月均与中位数只统计完整月。</p>
+<p class="note">ETH 空单最多持有 72 小时，其余方向最多 24 小时。两组共用相同信号，各自从 700 U 独立开始。手续费按单边 0.10%、滑点按单边 0.05% 模拟，另计历史资金费和取整。三项压力将单边手续费调至 0.15%，延后成交一分钟，量价参考滞后由 5 分钟改为 15 分钟。结果包含多轮历史筛选，不能预示未来收益。</p>
+</section>
+</div>
+</main>
+<script>
+const data=__MONTHLY__
+const $=id=>document.getElementById(id), fmt=x=>x==null?'—':x.toFixed(2), signed=x=>x==null?'—':(x>0?'+':'')+fmt(x)
+const iso=x=>new Date(x).toISOString().slice(0,10)
+let field='pct', chosen=-1
+const card=(r,name,c)=>`<div class="card ${c}"><div class="row"><h2>${name}</h2><b>${fmt(r.months.at(-1).close)} U</b></div><div class="row"><small>完整月　${r.positiveMonths} 盈 / ${r.negativeMonths} 亏 / ${r.flatMonths} 平</small><small>期末权益</small></div><div class="stats">${[['月均净额 U',signed(r.avgNet)],['月收益率中位',signed(r.medianPct)+'%'],['全程回撤',fmt(r.maxDD)+'%'],['模拟强平',r.liquidations+' 次']].map(([label,v])=>`<div><small>${label}</small><strong>${v}</strong></div>`).join('')}</div></div>`
+const months=()=>data[$('case').value]
+function audit(i){
+ const r=months()[$('size').value], m=r.months[i], f=r.entryFlow
+ const name=$('size').value==='fixed'?'固定 175 U 上限':'权益 25% 上限'
+ const summary=[['全期日均开仓',r.entriesPerDay.toFixed(3)+' 笔'],['开仓天数',r.activeDays+' / '+r.days],['平均保证金占比',fmt(r.avgMarginPct)+'%'],['平均单笔保证金收益',signed(r.avgROE)+'%'],['平均单笔账户收益',signed(r.avgAccountPct)+'%'],['分批止盈',r.partialCount+' 笔']]
+ $('auditStats').innerHTML=summary.map(([label,v])=>`<div><small>${label}</small><strong>${v}</strong></div>`).join('')
+ function flow(x){
+  return `${x.signals} 条信号中，${x.hits} 次触价，分布在 ${x.hitDays} 天。仓位占用 ${x.busy} 次，冷却期 ${x.cooldown} 次，其他未成交 ${x.unfilled} 次，最终成交 ${x.filled} 笔。`
+ }
+ $('flow').textContent=`全期 · ${flow(f)}`
+ $('tradeTitle').textContent=`${m.month} · ${name} · 逐笔盈亏`
+ $('monthFlow').textContent=flow(m.entryFlow)+`当月日均开仓 ${(m.entries/m.days).toFixed(3)} 笔。`
+ const gain=m.positions.filter(p=>p.monthNet>0),loss=m.positions.filter(p=>p.monthNet<0)
+ const subtotal=rows=>signed(rows.reduce((sum,p)=>sum+p.monthNet,0))
+ $('attribution').innerHTML=`当月正贡献 ${gain.length} 笔 <b class="b">${subtotal(gain)} U</b>　负贡献 ${loss.length} 笔 <b class="neg">${subtotal(loss)} U</b>　合计 <b>${signed(m.net)} U</b>`
+ const exits={floor:'保护价',stop:'止损',timeout:'到期',liquidation:'强平',target:'止盈'}
+ const when=t=>new Date(t).toISOString().slice(0,16).replace('T',' ')
+ const cell=(n,u='')=>`<td class="${n<0?'neg':'b'}">${signed(n)}${u}</td>`
+ $('positions').innerHTML=m.positions.map(p=>{
+  const how=exits[p.reason.split('_')[0]]||p.reason
+  return `<tr><td>${p.symbol} ${p.direction==='long'?'多':'空'}${p.entry<m.start?' · 上月转入':''}<small>${when(p.entry)}</small></td>
+  <td>${fmt(p.equity)}</td><td>${fmt(p.margin)}<small>${fmt(p.marginPct)}%</small></td>
+  <td>${fmt(p.notional)}<small>${fmt(p.notional/p.equity)}×</small></td>
+  <td>${p.partQ?'减仓后':''}${how}${p.reason.endsWith('_gap')?' · 跳空':''}<small>${when(p.exit)}</small></td>
+  ${cell(p.net)}${cell(p.roe,'%')}${cell(p.accountPct,'%')}${cell(p.monthNet)}</tr>`
+ }).join('')||'<tr><td colspan="9">本月无持仓</td></tr>'
+}
+function detail(i){
+ chosen=i
+ audit(i)
+ const {fixed:a,reinvest:b}=months(),x=a.months[i],y=b.months[i]
+ function line(m,c,n){return `<strong class="${c}">${n}　${signed(m.net)} U (${signed(m.pct)}%)</strong>　回撤 ${fmt(m.dd)}%　开仓 ${m.entries} 笔`}
+ $('detail').innerHTML=`<b>${x.month} · ${x.days} 天</b>　${line(x,'a','固定')}<br>${line(y,'b','复投')}`
+ document.querySelectorAll('[data-month]').forEach(el=>el.classList.toggle(el.tagName==='TR'?'active':'selected',Number(el.dataset.month)===i))
+}
+function draw(){
+ const {fixed:a,reinvest:b}=months()
+ $('content').hidden=!!(a.unavailable||b.unavailable)
+ $('warning').textContent=$('content').hidden?'所选场景缺少持仓标记价，无法核验。':''
+ if($('content').hidden)return
+ $('period').textContent=iso(a.months[0].start)+' 至 '+iso(a.months.at(-1).end-1)+' UTC · 10 倍逐仓 · '+a.days+' 天'
+ $('cards').innerHTML=card(a,'固定保证金上限 · 175 U','a')+card(b,'按权益复投 · 上限 25%','b')
+ const vals=[a,b].flatMap(r=>r.months.map(m=>m[field]??0))
+ const unit=field==='net'?' U':'%',step=field==='net'?50:5
+ const high=Math.max(step,Math.ceil(Math.max(...vals)/step)*step),low=Math.min(0,Math.floor(Math.min(...vals)/step)*step)
+ const pos=x=>8+(high-x)*190/(high-low)
+ const line=v=>`<div class="hline ${v===0?'zero':''}" style="top:${pos(v)}px"><span>${v}${unit}</span></div>`
+ const bar=(v,c)=>`<i class="${c}" style="top:${pos(Math.max(0,v))}px;height:${Math.abs(pos(v)-pos(0))}px"></i>`
+ $('plot').innerHTML=[...new Set([high,0,low])].map(line).join('')+a.months.map((m,i)=>{
+ const x=m[field],y=b.months[i][field]
+ const label=m.month.endsWith('-01')?m.month.slice(2,4)+'/1':m.month.slice(5)
+ return `<button class="column ${m.complete?'':'partial'}" data-month="${i}" aria-label="${m.month} 固定 ${fmt(x)}${unit}，复投 ${fmt(y)}${unit}">${bar(x,'a')}${bar(y,'b')}<span>${label}${m.complete?'':'*'}</span></button>`
+ }).join('')
+ const cell=m=>`<td class="${m.net<0?'neg':''}">${signed(m.net)}</td><td class="${m.net<0?'neg':''}">${signed(m.pct)}%</td><td>${fmt(m.close)}</td><td>${fmt(m.dd)}%</td>`
+ $('body').innerHTML=a.months.map((x,i)=>{
+ const y=b.months[i]
+ return !x.complete&&$('complete').checked?'':`<tr data-month="${i}"><td>${x.month}${x.complete?'':' *'}</td><td>${x.entries===y.entries?x.entries:x.entries+' / '+y.entries}</td>${cell(x)}${cell(y)}</tr>`
+ }).join('')
+ const f=r=>`开仓 ${r.entries} 笔，日均 ${r.entriesPerDay.toFixed(3)} 笔，完整月均 ${fmt(r.avgEntries)} 笔，持仓时间占 ${fmt(r.exposurePct)}%，最长连续 ${r.longestNoEntryDays} 天无新开仓`
+ $('freq').textContent=f(a)===f(b)?'两组均'+f(a):'固定组'+f(a)+'。复投组'+f(b)
+ const n=b.nearest
+ $('risk').textContent=n?`复投组最接近模拟强平的是 ${iso(n.entry)} 开仓的 ${n.symbol} ${n.direction==='long'?'多':'空'}单。开仓价 ${fmt(n.price)}，最不利标记价 ${fmt(n.mark)}，模拟强平价 ${fmt(n.liq)}。`:'本组没有持仓。'
+ document.querySelectorAll('[data-field]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.field===field)))
+ detail(chosen<0?a.months.findLastIndex(m=>m.complete)>=0?a.months.findLastIndex(m=>m.complete):a.months.length-1:chosen)
+}
+document.addEventListener('click',e=>{
+ const month=e.target.closest('[data-month]'),metric=e.target.closest('[data-field]')
+ if(month)detail(Number(month.dataset.month))
+ if(metric){field=metric.dataset.field;draw()}
+})
+$('case').addEventListener('change',draw)
+$('size').addEventListener('change',()=>audit(chosen))
+$('complete').addEventListener('change',draw)
+draw()
+</script>
+</html>

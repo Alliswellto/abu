@@ -45,6 +45,14 @@ class BinanceOrdersTest(unittest.TestCase):
         self.assertEqual(fields["timestamp"], "1600000000123")
         return req.get_method(), url.scheme + "://" + url.netloc + url.path, fields
 
+    def test_unsupported_symbol_cannot_reach_any_request(self):
+        with patch.object(binance, "_request", side_effect=AssertionError("unexpected API request")) as request:
+            for market, action in (("spot", "buy"), ("perp", "open_short")):
+                with self.subTest(market=market), self.assertRaises(Rejected):
+                    binance.place(dict(self.order, market=market, action=action, symbol="SOL"), self.client)
+            request.assert_not_called()
+        self.send.assert_not_called()
+
     def test_signed_spot_limit_preserves_base_units(self):
         self.respond(self.ack)
         self.assertEqual(binance.place(self.order, self.client),

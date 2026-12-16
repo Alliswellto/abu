@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ABU · ETH 与 BTC 单币复盘</title>
+<style>
+:root{color-scheme:light;--ink:#172f44;--muted:#556978;--rule:#dce4e9;--blue:#255da4;--green:#04725a;--red:#b44332}
+*{box-sizing:border-box}
+body{margin:0;background:#f3f6f8;color:var(--ink);font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1150px;margin:auto;padding:26px 22px 40px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:27px}h2{font-size:18px}small,.hint,footer{font-size:13px;color:var(--muted);font-weight:400}
+.brand{font-size:12px;color:var(--blue);font-weight:700;letter-spacing:.12em}
+section{background:white;border:1px solid var(--rule);border-radius:14px;padding:17px 20px;margin-top:14px}
+select,summary{cursor:pointer;font:inherit;color:inherit}select{background:white;padding:6px 10px;border:1px solid #c2d0db;border-radius:8px;max-width:100%}
+details{margin-top:11px}summary{color:var(--blue);font-weight:550}
+.hint{margin-top:7px}.tag{font-size:12px;padding:3px 7px;color:var(--blue);background:#eaf2fd;border-radius:6px;vertical-align:middle}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:10px 0}
+.grid div{padding:12px 15px;border:1px solid var(--rule);border-radius:10px}
+strong{font-size:24px;display:block;line-height:1.5;font-weight:640}
+.up{color:var(--green)}.down{color:var(--red)}
+.scroll{overflow:auto;overscroll-behavior:contain;margin-top:9px}
+table{border-collapse:collapse;width:100%;text-align:right;font-size:13px;white-space:nowrap}
+th,td{padding:7px 10px;border-bottom:1px solid var(--rule)}
+th{color:var(--muted);font-weight:520;background:#f4f7fa}
+td:first-child,th:first-child{text-align:left;position:sticky;left:0}
+td:first-child{background:white;font-weight:550}
+tr:last-child td{border-bottom:0}
+tr.focus td{background:#edf4fd}
+#spot{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;background:#f3f7fa;border-radius:10px;padding:12px 15px;margin-top:11px}
+#spot div{flex:1;white-space:nowrap}#spot b{display:block;font-size:16px}
+.track{width:100%;min-width:100px;height:12px;position:relative;background:linear-gradient(to right,transparent 49.6%,#a2b3bf 49.6%,#a2b3bf 50.4%,transparent 50.4%)}
+.track i{position:absolute;top:2px;height:8px;background:currentColor;border-radius:2px}
+#months,#planMonths{max-height:330px}
+#months thead,#planMonths thead{position:sticky;top:0;z-index:1}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+h3{font-size:15px;margin:16px 0 0}
+#singles{margin-top:14px;grid-template-columns:1.2fr 1fr}
+#singles button{background:white;border-radius:12px;color:var(--ink);font:inherit;cursor:pointer;text-align:left;border:1px solid var(--rule);padding:15px 18px}
+#singles button[aria-pressed=true]{background:#f0f6ff;border-color:#8fadd7}
+#singles button:hover{border-color:var(--blue)}
+#singles strong{font-size:27px;margin:4px 0}
+td button{border:0;background:transparent;color:var(--blue);font:inherit;font-weight:600;cursor:pointer;padding:0}
+td button:hover{text-decoration:underline}
+#detail{border-top:3px solid var(--blue)}
+#research{background:white;border-radius:12px;padding:15px;border:1px solid var(--rule);margin-top:15px}
+#research section{border:0;border-top:1px solid var(--rule);border-radius:0;padding:13px 0 0}
+@media(max-width:650px){#singles{grid-template-columns:1fr}#singles button{padding:12px}#singles strong{font-size:22px}}
+footer{margin-top:13px}
+@media(max-width:670px){main{padding:15px 10px 26px}section{padding:12px}h1{font-size:23px}h2{font-size:16px}.grid{gap:7px}.grid div{padding:10px}.grid strong{font-size:18px}.hint,small{font-size:12px}th,td{padding:7px}#spot div{min-width:40%}}
+</style>
+<main>
+<header>
+  <div><div class="brand">ABU　/　永续合约 · 离线回放</div><h1>ETH 与 BTC 单币复盘</h1></div>
+  <div>
+    <div class="controls">
+      <select id="period" aria-label="回放区间" autocomplete="off"></select>
+      <select id="scenario" aria-label="成交条件" autocomplete="off"></select>
+    </div>
+    <p class="hint" id="range"></p>
+  </div>
+</header>
+<p class="hint">各账户独立从 700 U 起算，10 倍逐仓。单币账户只交易选定币种，另一币仅作趋势参照。所有时间为 UTC。</p>
+<div class="grid" id="singles" aria-live="polite"></div>
+<section>
+  <div class="row"><h2>单币与双币账户对照</h2><small id="condition"></small></div>
+  <div class="scroll" id="comparison"></div>
+  <p class="hint">点击账户名称查看明细。两币择一时最多持有一个币种，双持时允许 ETH、BTC 同时在仓。同币不叠仓，开仓时合计保证金不超过权益的 25%，合计计划风险不超过 3%。</p>
+</section>
+<section id="detail">
+  <div class="row"><h2 id="heading"></h2><select id="plan" aria-label="复盘账户" autocomplete="off"></select></div>
+  <p class="hint" id="usage"></p>
+  <div class="scroll" id="sides"></div>
+  <h3>同一账户在五种成交条件下的表现</h3>
+  <div class="scroll" id="costs"></div>
+  <p class="hint">点击成交条件联动全页。手续费与滑点列显示支出，资金费按实际收付显示正负。净收益已计入这三项成本。</p>
+  <h3>逐月账户明细　<small id="monthTitle"></small></h3>
+  <div class="scroll" id="planMonths"></div>
+  <p class="hint">* 表示未覆盖整月。跨月仓位按月末持仓估值计入权益。盈亏月数仅统计完整月份。</p>
+</section>
+<details id="research">
+<summary>补充研究 · BTC 与 ETH 的现货买卖方向和原突破信号</summary>
+<p class="hint">以下两项按每次信号的平均价差观察。1 bp 为 0.01%，持有窗口可能重叠，不能加总为账户收益。信号观察固定采用正常成本，后附的账户回放跟随顶部成交条件。</p>
+<section id="original">
+  <h2>原突破持有多久？　<small>BTC、ETH · 单次均值</small></h2>
+  <div id="core" aria-live="polite"></div>
+  <p class="hint">取原 3% 风险预算账户的触价记录，触价后 1 分钟入场，不设止损，按固定时长退出。剔除前五笔后按其余样本重新计算均值。区间为按自然月重采样的 95% 估计区间。各表零线左侧为负，右侧为正，条形长度仅在表内可比。</p>
+</section>
+<section id="flow">
+  <div class="row"><h2>现货方向能否覆盖交易成本？</h2><select id="horizon" aria-label="现货方向持有时长" autocomplete="off"></select></div>
+  <p class="hint">永续价格出现 15 分钟极端波动，且合约主动成交与涨跌同向时，在信号结束 1 分钟后按现货主动买卖净方向观察永续合约。下方按单次信号列出各项对净价差的影响。</p>
+  <div id="spot"></div>
+  <div id="groups" class="scroll"></div>
+  <p class="hint">同向与反向按现货方向相对永续价格变化划分。BTC、ETH 是另一种分组。顺势与逆势两列在相同事件上分别固定跟随和反向交易。</p>
+</section>
+<section id="wallet">
+  <div class="row"><h2>现货方向参与永续交易　<span class="tag">单仓对照</span></h2><small id="spotCase"></small></div>
+  <p class="hint">每种方案从 700 U 独立起算，共享单一仓位，使用原有止损和仓位管理。正常与压力条件下的结果均已计入交易成本和资金费。</p>
+  <div class="scroll" id="accounts"></div>
+  <details><summary>查看逐月账户净收益</summary><div class="scroll" id="months"></div></details>
+</section>
+</details>
+<footer>三重压力同时提高费率、增加参考数据滞后并延后成交。剔除最大五笔盈利后的账户净额直接扣减这五笔，不重算后续仓位。历史回放不保证未来收益。</footer>
+</main>
+<script>
+const data=__PRESSURE__;
+const $=id=>document.getElementById(id), ok=Number.isFinite;
+const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const num=(n,unit='',sign=false,d=2)=>ok(n)?(sign&&n>0?'+':'')+n.toFixed(d)+unit:'—';
+const bp=n=>num(n,' bp',true),cash=n=>num(n,' U',true),dd=n=>num(n,'%');
+const color=n=>n>0?'up':n<0?'down':'';
+const ink=(n,fmt)=>'<b class="'+color(n)+'">'+fmt(n)+'</b>';
+const interval=a=>a?.length===2?num(a[0])+' 至 '+num(a[1]):'—';
+const option=(key,text)=>'<option value="'+esc(key)+'">'+esc(text)+'</option>';
+const spans={'15':'15 分钟','60':'1 小时','240':'4 小时','1440':'24 小时'};
+const table=(head,rows)=>'<table><thead><tr>'+head.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table>';
+const row=(cells,highlight=false)=>'<tr class="'+(highlight?'focus':'')+'">'+cells.map(v=>'<td>'+v+'</td>').join('')+'</tr>';
+const groupNames={all:'全部',aligned:'同向顺势',opposed:'异向反转',BTC:'BTC',ETH:'ETH'};
+const samples=Object.keys(data.windows||{});
+let selected={};
+$('period').innerHTML=samples.map(k=>option(k,({dev:'开发期',review:'复核期'})[k]||k)).join('');
+$('period').value=samples.includes('review')?'review':samples[0];
+$('period').onchange=render;
+$('horizon').innerHTML=Object.entries(spans).map(([k,v])=>option(k,v)).join('');
+$('horizon').value='240';
+const plans={eth:'仅 ETH',btc:'仅 BTC',shared:'两币择一',dual:'最多同持两币'};
+const scenarios={base:'正常',nextOpen:'延后成交',fee:'加费',late:'参考滞后',allShock:'三重压力'};
+const options=items=>Object.entries(items).map(([k,v])=>option(k,v)).join('');
+$('plan').innerHTML=options(plans);
+$('plan').value='eth';
+$('scenario').innerHTML=options(scenarios);
+$('scenario').value='base';
+$('horizon').onchange=flow;
+$('scenario').onchange=()=>{compare();wallet()};
+$('plan').onchange=compare;
+$('singles').onclick=$('comparison').onclick=e=>{
+  const k=e.target.closest('button')?.dataset.plan;
+  if(k){$('plan').value=k;compare()}
+};
+$('costs').onclick=e=>{
+  const k=e.target.dataset.case;
+  if(k){$('scenario').value=k;compare();wallet()}
+};
+function signals(items,heads){
+  const limit=Math.max(.01,...items.map(([,v])=>Math.abs(v?.net||0)));
+  return table(heads,items.map(([name,v])=>{
+    const n=v?.net;
+    if(!ok(n))return row([esc(name),v?.n??'—',esc(v?.unavailable||'暂无数据'),...Array(heads.length-3).fill('—')]);
+    const bar='<div class="track '+color(n)+'"><i style="'+(n<0?'right':'left')+':50%;width:'+Math.abs(n)*50/limit+'%"></i></div>';
+    return row([esc(name),v.n??'—',bp(v.gross),ink(n,bp),bar,interval(v.interval),
+      ...(heads.length===7?[bp(v.exTop5)]:[bp(v.follow),bp(v.fade)])]);
+  }));
+}
+function render(){
+  selected=data.windows[$('period').value]||{};
+  $('range').textContent=selected.end?selected.start+' 至 '+new Date(Date.parse(selected.end)-86400000).toISOString().slice(0,10):'';
+  const core=selected.core||{};
+  $('core').innerHTML='<div class="grid">'+['60','1440'].map(k=>{
+    const v=core[k]||{};
+    return '<div><small>'+spans[k]+' · 净价差</small><strong class="'+color(v.net)+'">'+bp(v.net)+'</strong><small>'+
+      (v.n??'—')+' 次 · 95% 区间 '+interval(v.interval)+' bp</small></div>';
+  }).join('')+'</div><div class="scroll">'+signals(Object.entries(spans).map(([k,name])=>[name,core[k]]),
+    ['持有时间','样本数','毛价差','净价差','相对零线','95% 区间 · bp','剔除前五笔后'])+'</div>';
+  compare();flow();wallet();
+}
+function flow(){
+  const g=selected.stats?.[$('horizon').value]||{},t=g.all||{};
+  $('spot').innerHTML=[['毛价差',t.gross],['手续费',ok(t.fee)?-t.fee:null],['滑点与取整',ok(t.slip)?-t.slip:null],
+    ['资金费净额',t.funding],['净价差',t.net]].map(([k,n])=>'<div><small>'+k+'</small>'+ink(n,bp)+'</div>').join('');
+  $('groups').innerHTML=signals(Object.entries(groupNames).map(([k,name])=>[name,g[k]]),
+    ['分组','样本数','毛价差','净价差','相对零线','95% 区间 · bp','固定顺势','固定逆势']);
+}
+function wallet(){
+  const sc=$('scenario').value;
+  $('spotCase').textContent=scenarios[sc];
+  const results=Object.entries(selected.accounts||{}).map(([k,group])=>[data.labels?.[k]||k,group[sc]||{}]);
+  $('accounts').innerHTML=table(['方案','开仓数','日均','净收益','最大回撤','剔除前五笔盈利','毛价差','手续费','滑点','资金费净额'],
+    results.map(([name,r])=>!ok(r.net)?row([esc(name),'—','—',esc(r.unavailable||'暂无数据'),...Array(6).fill('—')]):
+      row([esc(name),r.n,num(r.daily,'',false,3),ink(r.net,cash),dd(r.dd),cash(r.w5),cash(r.gross),num(r.fees),num(r.slip),cash(r.funded)])));
+  monthly('months',results);
+}
+function monthly(id,results){
+  const series=results.map(([,r])=>new Map((r.unavailable?[]:r.months||[]).map(m=>[m.month,m])));
+  const months=[...new Set(series.flatMap(m=>[...m.keys()]))].sort();
+  $(id).innerHTML=months.length?table(['月份',...results.map(([name])=>name)],months.map(m=>row([
+    esc(m)+(series.some(g=>g.get(m)?.complete===false)?'*':''),...series.map(g=>ink(g.get(m)?.net,cash))
+  ])))+'<small>* 表示非完整月份。</small>':'暂无可用月份。';
+  $(id).scrollTop=0;
+}
+const count=n=>num(n,'',false,0);
+const available=r=>!r.unavailable&&ok(r.net);
+const missing=r=>esc(r.unavailable||'此条件下暂无记录');
+const winRate=r=>r.n>0&&ok(r.wins)?dd(100*r.wins/r.n):'—';
+const emptyCells=(r,n)=>[missing(r),...Array(n-1).fill('—')];
+function compare(){
+  const plan=$('plan').value,sc=$('scenario').value;
+  const read=(k,c=sc)=>selected.focus?.[k]?.[c]||{};
+  $('condition').textContent=scenarios[sc]+' · 净收益已扣成本';
+  $('singles').innerHTML=['eth','btc'].map(k=>{
+    const r=read(k);
+    const header='<button data-plan="'+k+'" aria-pressed="'+(plan===k)+'"><b>'+plans[k]+'</b>　<small>单币净收益</small>';
+    if(!available(r))return header+'<p class="hint">'+missing(r)+'</p></button>';
+    return header+'<strong class="'+color(r.net)+'">'+cash(r.net)+'</strong>'+
+      '<span>期末 '+num(700+r.net,' U')+'　·　最大回撤 '+dd(r.dd)+'</span><br>'+
+      '<small>共 '+count(r.n)+' 笔　·　剔除最大五笔盈利后 '+cash(r.w5)+'</small></button>';
+  }).join('');
+  $('comparison').innerHTML=table(['账户','净收益','最大回撤','开仓数','日均笔数','胜率','完整月盈 / 亏','剔除最大五笔盈利','强平次数'],
+    Object.entries(plans).map(([k,name])=>{
+      const r=read(k);
+      const fields=available(r)?[ink(r.net,cash),dd(r.dd),count(r.n),num(r.daily,'',false,3),winRate(r),
+        count(r.positive)+' / '+count(r.negative),cash(r.w5),count(r.liquidations)]:emptyCells(r,8);
+      return row(['<button data-plan="'+k+'">'+name+'</button>',...fields],plan===k);
+    }));
+  const current=read(plan);
+  $('heading').textContent=plans[plan]+' · '+scenarios[sc];
+  $('usage').textContent=available(current)?'实际最多同时持有 '+count(current.maxConcurrent)+' 个币种　·　两币同时在仓 '+
+    count(current.dualMinutes)+' 分钟　·　期末权益 '+num(700+current.net,' U'):current.unavailable||'此条件下暂无记录';
+  $('sides').innerHTML=table(['方向','开仓数','盈利笔数','胜率','净收益','单笔平均净额'],
+    [['long','做多'],['short','做空']].map(([k,label])=>{
+      const v=available(current)?current.bySide?.[k]:null;
+      return row([label,...(v?[count(v.n),count(v.wins),winRate(v),ink(v.net,cash),cash(v.n>0?v.net/v.n:null)]:Array(5).fill('—'))]);
+    }));
+  $('costs').innerHTML=table(['成交条件','净收益','最大回撤','开仓数','手续费','滑点与取整','资金费净额','剔除最大五笔盈利'],
+    Object.entries(scenarios).map(([k,label])=>{
+      const v=read(plan,k);
+      const cells=available(v)?[ink(v.net,cash),dd(v.dd),count(v.n),num(v.fees,' U'),num(v.slip,' U'),cash(v.funded),cash(v.w5)]:emptyCells(v,7);
+      return row(['<button data-case="'+k+'">'+label+'</button>',...cells],k===sc);
+    }));
+  const months=available(current)?current.months||[]:[];
+  const scale=Math.max(.01,...months.map(m=>Math.abs(m.net||0)));
+  $('monthTitle').textContent=plans[plan]+' · '+scenarios[sc];
+  $('planMonths').innerHTML=months.length?table(['月份','月初权益','月末权益','月净收益','相对零线','月收益率','月内回撤','开仓数'],
+    months.map(m=>{
+      const bar='<div class="track '+color(m.net)+'"><i style="'+(m.net<0?'right':'left')+':50%;width:'+Math.abs(m.net||0)*50/scale+'%"></i></div>';
+      return row([esc(m.month)+(m.complete===false?'*':''),num(m.open,' U'),num(m.close,' U'),ink(m.net,cash),
+        bar,num(m.pct,'%',true),dd(m.dd),count(m.entries)]);
+    })):'暂无可用月份。';
+  $('planMonths').scrollTop=0;
+}
+render();
+</script>
+</html>

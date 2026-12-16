@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { entryLedger, ledger } from '../swing-lab.js';
+import { entryLedger, ledger, performance, swingInterval } from '../swing-lab.js';
 
 // Minimal DOM for the lab's tables, charts, selects and change events.
 class Element extends EventTarget {
@@ -13,10 +13,10 @@ class Element extends EventTarget {
     this.style = {};
   }
   setAttribute(name, value) { this[name] = value; }
-  find(id) {
-    if (this.id === id) return this;
+  find(value, attribute = 'id') {
+    if (this[attribute] === value) return this;
     for (const child of this.children) {
-      const match = child.find?.(id);
+      const match = child.find?.(value, attribute);
       if (match) return match;
     }
   }
@@ -49,6 +49,29 @@ function installDOM(t) {
   t.after(() => { delete globalThis.document; delete globalThis.Option; });
   return find;
 }
+
+test('cross-year reviews include UTC years on the chart, signals and both fill times', t => {
+  installDOM(t);
+  const start = Date.UTC(2025, 0, 3), end = Date.UTC(2026, 11, 14);
+  const year = Date.UTC(2026, 0, 1);
+  const fill = { symbol: 'ETH', entryTime: year-60000, exitTime: year+60000, signalTime: year-300000,
+    entryPrice: 100, exitPrice: 101, reference: 100, direction: 'long', contracts: 1, exitReason: 'timeout',
+    plannedRisk: 1, budget: 2, actualLossPct: 0, fees: .1, slippage: .1, fundingCash: 0, netPnl: .8, reasons: ['模拟'] };
+  const main = { label: '跨年', netPnl: .8, maxDrawdownPct: 0,
+    closedCurve: [[start, 700], [fill.exitTime, 700.8], [end, 700.8]], fills: [fill] };
+  const w = { start, end, symbols: ['BTC', 'ETH'], variants: { main, other: { ...main, label: '对照' } } };
+  assert.match(swingInterval(w), /2025-01-03 至 2026-12-13/);
+  assert.match(swingInterval({ ...w, end: year }), /2025-01-03 至 12-31/);
+  const chart = performance(w, 'main');
+  const dates = chart.find('curve-dates', 'className');
+  assert.match(dates.textContent, /2025-01-03.*2026-12-13/);
+  const slider = chart.find('slider', 'role');
+  slider.dispatchEvent(Object.assign(new Event('keydown'), { key: 'ArrowLeft' }));
+  assert.match(slider['aria-valuetext'], /2026-01-01 00:01/);
+  const list = ledger(main).find('fills', 'className');
+  assert.match(list.firstElementChild.firstElementChild.textContent, /2025-12-31 23:59/);
+  assert.match(list.textContent, /信号生效 2025-12-31 23:55.*开仓 2025-12-31 23:59.*平仓 2026-01-01 00:01/);
+});
 
 test('entry selection defaults to pullback and refreshes costs, counts, scenarios and gates together', t => {
   installDOM(t);
@@ -186,4 +209,282 @@ test('an outstanding Binance request does not block entry or update another stud
   assert.match(find('lab-body').textContent, /成交与成本拆解/);
   assert.equal(find('flow-study'), undefined);
   assert.deepEqual(requests, ['/reports/entry-study.json', '/reports/flow-study.json', '/reports/cost-study.json']);
+});
+
+test('cycle deep link defaults to the rolling study and scopes charts, stress and trades by round and year', async t => {
+  const find = installDOM(t);
+  const tabs = ['entry', 'cycle', 'cost'].map(lab => Object.assign(new Element('button'), { dataset: { lab } }));
+  document.querySelectorAll = () => tabs;
+  globalThis.location = new URL('http://localhost:8876/?study=cycle#lab');
+  t.after(() => { delete globalThis.location; });
+  const { openLab } = await import('../lab.js?cycle');
+  const data = JSON.parse(readFileSync(new URL('../reports/cycle-study.json', import.meta.url)));
+  const requests = [];
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  globalThis.fetch = async url => {
+    requests.push(url);
+    return { ok: true, json: async () => url.includes('cycle') ? data :
+      JSON.parse(readFileSync(new URL('..' + url, import.meta.url))) };
+  };
+  await openLab();
+  assert.deepEqual(tabs.map(tab => tab['aria-pressed']), ['false', 'true', 'false']);
+  const select = find('lab-window');
+  const body = find('lab-body');
+  function checkRound(w, keys, note, stress) {
+    const ledger = find('cycle-ledger');
+    assert.equal(ledger.value, keys[0]);
+    assert.deepEqual(ledger.children.map(option => option.value), keys);
+    const cards = body.find('lab-comparison timing-cards', 'className').children;
+    assert.equal(cards.length, keys.length);
+    for (const [i, key] of keys.entries()) assert.ok(cards[i].textContent.includes(w.variants[key].label));
+    const table = body.find('cycle-table', 'className').firstElementChild;
+    const columns = table.firstElementChild.firstElementChild.children.slice(1);
+    assert.deepEqual(columns.map(c => c.textContent), keys.map(key => w.variants[key].label));
+    const chart = body.find('选择对照规则', 'aria-label');
+    assert.deepEqual(chart.children.map(option => option.value), keys.slice(1));
+    for (const key of keys.slice(1)) {
+      chart.value = key;
+      chart.dispatchEvent(new Event('change'));
+      const comparison = w.variants[key];
+      assert.ok(body.textContent.includes(comparison.label + ' ' + comparison.closedCurve.at(-1)[1].toFixed(2)));
+    }
+    const main = w.variants[keys[0]];
+    const exploratory = keys[0] === 'rising';
+    const context = exploratory ? [data.confirmation.notes[0]] :
+      w.stresses ? [data.rotation.notes[0]] : keys[0] === 'split' ? [data.refinement.notes[0]] :
+      [data.notes[0], '同期顺势回踩', w.hold.netPnl.toFixed(2)];
+    for (const value of [note, ...context, main.withoutBest.toFixed(2), main.fundingCash.toFixed(4)]) {
+      assert.ok(body.textContent.includes(value), value);
+    }
+    const sensitivity = body.find('cycle-stress', 'className');
+    assert.match(sensitivity.textContent, /0\.15%.*15 分钟前/);
+    const runs = w.stresses ? [] : [stress.fee, stress.delay];
+    if (w.stresses) {
+      assert.match(sensitivity.textContent, /同一分钟.*ETH 优先.*开盘/);
+      const scenarios = ['fee', 'delay', 'reverse'];
+      if (exploratory) {
+        scenarios.push('joint');
+        assert.match(sensitivity.textContent, /同时.*0\.15%.*15 分钟/);
+        assert.doesNotMatch(sensitivity.textContent, /每次只改变一项/);
+      } else {
+        assert.doesNotMatch(sensitivity.textContent, /增费与滞后/);
+      }
+      const rows = sensitivity.find('tbody', 'tag').children;
+      assert.equal(rows.length, keys.length);
+      for (const [i, key] of keys.entries()) {
+        const [name, ...cells] = rows[i].children;
+        assert.equal(name.textContent, w.variants[key].label);
+        assert.equal(cells.length, scenarios.length);
+        for (const [j, scenario] of scenarios.entries()) {
+          const run = w.stresses[key][scenario];
+          const text = cells[j].textContent;
+          for (const value of [run.trades + ' 笔', run.netPnl.toFixed(2), run.maxDrawdownPct.toFixed(2) + '%']) {
+            assert.ok(text.includes(value), value);
+          }
+        }
+      }
+    }
+    if (keys.includes('lock')) {
+      assert.match(body.textContent, /查看原回放结果后追加.*仍需独立验证/);
+      assert.ok(sensitivity.textContent.includes(w.variants.lock.label));
+      runs.push(w.lockStress.fee, w.lockStress.delay);
+    }
+    for (const run of runs) {
+      assert.ok(sensitivity.textContent.includes(run.trades + ' 笔'));
+      assert.ok(sensitivity.textContent.includes(run.netPnl.toFixed(2)));
+    }
+    for (const key of keys) {
+      ledger.value = key;
+      ledger.dispatchEvent(new Event('change'));
+      const { fills } = w.variants[key];
+      if (fills.length) {
+        const list = body.find('fills', 'className');
+        assert.ok(list.textContent.includes(fills[0].reasons[0]));
+        for (const [reason, label] of [['guard', '利润回吐'], ['lock', '利润保护价'], ['lock_gap', '跳空回补']]) {
+          const marked = list.children.filter(row => row.firstElementChild.textContent.includes(label));
+          assert.equal(marked.length, fills.filter(f => f.exitReason === reason).length);
+        }
+      } else {
+        assert.match(body.textContent, /本段无模拟平仓/);
+      }
+      assert.doesNotMatch(body.textContent, /undefined|NaN|Infinity/);
+    }
+  }
+  const third = data.refinement.windows;
+  if (data.rotation) {
+    const fourth = data.rotation.windows;
+    assert.equal(find('cycle-fourth')['aria-pressed'], 'true');
+    assert.equal(fourth[select.value].year, 202600);
+    assert.deepEqual(select.children.map(option => option.textContent), fourth.map(w => w.label));
+    if (data.confirmation) {
+      const fifth = data.confirmation.windows;
+      assert.equal(find('cycle-fifth')['aria-pressed'], 'false');
+      assert.equal(find('cycle-fifth').textContent, '第五轮 · 放量复核');
+      find('cycle-fifth').dispatchEvent(new Event('click'));
+      assert.deepEqual(select.children.map(option => option.textContent), fifth.map(w => w.label));
+      assert.deepEqual(fifth.map(w => w.year), [202600, 2025, 2024, 2023, 2022, 2021, 2020, 202526]);
+      for (const [i, w] of fifth.entries()) {
+        select.value = String(i);
+        select.dispatchEvent(new Event('change'));
+        assert.equal(find('cycle-fifth')['aria-pressed'], 'true');
+        checkRound(w, ['rising', 'agree', 'cool', 'pulse', 'baseline'], w.note);
+        assert.equal(body.find('cycle-selection', 'className'), undefined);
+        const first = body.find('lab-comparison timing-cards', 'className').firstElementChild;
+        assert.match(first.textContent, /探索组/);
+        assert.doesNotMatch(first.textContent, /主方案|参考组/);
+        find('cycle-fourth').dispatchEvent(new Event('click'));
+        const matchingYear = w.year === 202526 ? 2025 : w.year;
+        assert.equal(fourth[select.value].year, matchingYear);
+        assert.equal(find('cycle-ledger').value, fourth[select.value].primary);
+        find('cycle-fifth').dispatchEvent(new Event('click'));
+        assert.equal(fifth[select.value].year, matchingYear);
+      }
+      find('cycle-fourth').dispatchEvent(new Event('click'));
+    } else {
+      assert.equal(find('cycle-fifth'), undefined);
+    }
+    for (const [i, w] of fourth.entries()) {
+      select.value = String(i);
+      select.dispatchEvent(new Event('change'));
+      const keys = [w.primary, ...['fast', 'pulse', 'quiet', 'volume', 'baseline'].filter(key => key !== w.primary)];
+      checkRound(w, keys, w.note);
+      assert.doesNotMatch(body.textContent, /同期顺势回踩|等额持有净盈亏/);
+      const scores = body.find('cycle-selection', 'className');
+      const first = body.find('lab-comparison timing-cards', 'className').firstElementChild;
+      if (w.selection) {
+        assert.match(first.textContent, /主方案/);
+        assert.ok(scores.textContent.includes(w.selection.years.join('、')));
+        assert.ok(scores.textContent.includes(w.variants[w.selection.selected].label));
+        assert.match(scores.textContent, /最低净额.*三年平均值.*多单.*30 笔/);
+        for (const [key, value] of Object.entries(w.selection.scores)) {
+          assert.ok(scores.textContent.includes(w.variants[key].label));
+          assert.ok(scores.textContent.includes(value.toFixed(2)));
+          const count = w.selection.counts?.[key];
+          if (Number.isInteger(count)) {
+            assert.ok(scores.textContent.includes('多单 ' + count + ' 笔' + (count < 30 ? ' · 样本不足' : '')));
+          }
+        }
+      } else {
+        assert.equal(scores, undefined);
+        assert.match(first.textContent, /参考组/);
+        assert.doesNotMatch(first.textContent, /主方案/);
+      }
+      find('cycle-third').dispatchEvent(new Event('click'));
+      assert.equal(third[select.value].year, Math.max(w.year, 2021));
+      find('cycle-fourth').dispatchEvent(new Event('click'));
+      assert.equal(fourth[select.value].year, Math.max(w.year, 2021));
+    }
+    select.value = '0';
+    select.dispatchEvent(new Event('change'));
+    find('cycle-third').dispatchEvent(new Event('click'));
+  }
+  assert.equal(find('cycle-third')['aria-pressed'], 'true');
+  assert.equal(third[select.value].year, 202600);
+  assert.ok(body.textContent.includes(third[select.value].note));
+  assert.deepEqual(select.children.map(option => option.textContent), third.map(w => w.label));
+  for (const [i, w] of third.entries()) {
+    select.value = String(i);
+    select.dispatchEvent(new Event('change'));
+    const keys = ['split', 'baseline', 'guard', 'longOnly'];
+    if (w.variants.lock) keys.push('lock');
+    checkRound(w, keys, w.note, w.stress);
+    assert.doesNotMatch(body.textContent, /同期顺势回踩|等额持有净盈亏/);
+    if (w.year === 2021) assert.match(body.textContent, /只交易 BTC，ETH 价格用于方向确认/);
+    find('cycle-second').dispatchEvent(new Event('click'));
+    assert.equal(select.children.length, data.windows.length);
+    const selected = data.windows[select.value];
+    assert.equal(selected.year, w.year > 9999 ? Math.floor(w.year / 100) : Math.max(2022, w.year));
+    find('cycle-third').dispatchEvent(new Event('click'));
+    assert.equal(third[select.value].year, selected.year);
+  }
+  // A window archived before the additional trial still has four strategies.
+  const legacy = third.at(-1);
+  delete legacy.variants.lock;
+  delete legacy.lockStress;
+  select.value = String(third.length - 1);
+  select.dispatchEvent(new Event('change'));
+  checkRound(legacy, ['split', 'baseline', 'guard', 'longOnly'], legacy.note, legacy.stress);
+  assert.doesNotMatch(body.textContent, /查看原回放结果后追加/);
+  find('cycle-second').dispatchEvent(new Event('click'));
+  for (const [i, w] of data.windows.entries()) {
+    assert.equal(select.children[i].textContent, w.label);
+    select.value = String(i);
+    select.dispatchEvent(new Event('change'));
+    if (i) {
+      assert.equal(find('cycle-ledger').value, 'cycle');
+      find('cycle-second').dispatchEvent(new Event('click'));
+    }
+    checkRound(w, ['aligned', 'cycle', 'alignedPrice', 'exit'], w.note, w.stress);
+    find('cycle-first').dispatchEvent(new Event('click'));
+    assert.equal(find('cycle-first')['aria-pressed'], 'true');
+    assert.equal(find('cycle-second')['aria-pressed'], 'false');
+    checkRound(w, ['cycle', 'control', 'build', 'unwind'], w.firstNote, w.firstStress);
+  }
+  tabs[2].dispatchEvent(new Event('click'));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(body.textContent, /成交与成本拆解/);
+  location.search = '?study=other';
+  await openLab();
+  assert.equal(tabs[2]['aria-pressed'], 'true');
+  assert.deepEqual(requests, ['/reports/cycle-study.json', '/reports/cost-study.json']);
+});
+
+for (const [available, missing] of [
+  ['fourth', ['confirmation']],
+  ['third', ['confirmation', 'rotation']],
+  ['second', ['confirmation', 'rotation', 'refinement']],
+]) {
+  test('earlier cycle archive defaults to the ' + available + ' round', async t => {
+    const find = installDOM(t);
+    document.querySelector = () => ({ dataset: { lab: 'cycle' } });
+    const original = globalThis.fetch;
+    t.after(() => { globalThis.fetch = original; });
+    const data = JSON.parse(readFileSync(new URL('../reports/cycle-study.json', import.meta.url)));
+    const initial = { fourth: data.rotation.windows[0].primary, third: data.refinement.primary, second: 'aligned' };
+    for (const key of missing) delete data[key];
+    if (available === 'second') delete data.windows[0].stress;
+    globalThis.fetch = async () => ({ ok: true, json: async () => data });
+    const { openLab } = await import('../lab.js?' + available + '-cycle');
+    await openLab();
+    assert.equal(find('cycle-' + available)['aria-pressed'], 'true');
+    assert.equal(find('cycle-ledger').value, initial[available]);
+    assert.equal(find('cycle-fifth'), undefined);
+    if (available !== 'fourth') assert.equal(find('cycle-fourth'), undefined);
+    if (available === 'second') {
+      assert.equal(find('cycle-third'), undefined);
+      assert.equal(find('lab-body').find('cycle-stress', 'className'), undefined);
+    }
+  });
+}
+
+test('cross-year link selects the exploratory book and shows every UTC quarter', async t => {
+  const find = installDOM(t);
+  const data = JSON.parse(readFileSync(new URL('../reports/cycle-study.json', import.meta.url)));
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; delete globalThis.location; });
+  globalThis.fetch = async url => {
+    assert.equal(url, '/reports/cycle-study.json');
+    return { ok: true, json: async () => data };
+  };
+  globalThis.location = new URL('http://localhost:8876/?study=cycle&round=fifth&window=202526#lab');
+  const { openLab } = await import('../lab.js?cross-year');
+  await openLab();
+  assert.equal(find('cycle-fifth')['aria-pressed'], 'true');
+  const select = find('lab-window');
+  const w = data.confirmation.windows[select.value];
+  assert.equal(w.year, 202526);
+  const summary = find('cycle-quarters');
+  assert.match(summary.textContent, /2025 Q1.*2026 Q4/);
+  const rows = summary.find('tbody', 'tag').children;
+  assert.equal(rows.length, 8);
+  const keys = Object.keys(w.variants);
+  for (const [i, row] of rows.entries()) {
+    for (const [j, key] of keys.entries()) {
+      assert.equal(Number(row.children[j+1].textContent), Number(w.quarters[key][i].toFixed(2)));
+    }
+  }
+  select.value = '0';
+  select.dispatchEvent(new Event('change'));
+  assert.equal(find('cycle-quarters'), undefined);
 });

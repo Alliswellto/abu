@@ -2,10 +2,12 @@
 const usd = n => Number.isFinite(n) ? n.toFixed(2) : '—';
 const sign = n => (n > 0 ? '+' : '') + usd(n);
 const tone = n => n > 0 ? 'positive' : n < 0 ? 'negative' : '';
-const day = t => new Date(t).toISOString().slice(5, 10);
-const time = t => new Date(t).toISOString().slice(5, 16).replace('T', ' ');
+const spansYears = (start, end) => new Date(start).getUTCFullYear() !== new Date(end - 1).getUTCFullYear();
+const day = (t, year = false) => new Date(t).toISOString().slice(year ? 0 : 5, 10);
+const time = (t, year = false) => new Date(t).toISOString().slice(year ? 0 : 5, 16).replace('T', ' ');
 const exitName = { target: '止盈', stop: '止损', timeout: '到时', target_gap: '跳空止盈',
-  stop_gap: '跳空止损', window_end: '区间结束', abu_exit: 'ABU 离场' };
+  stop_gap: '跳空止损', window_end: '区间结束', abu_exit: 'ABU 离场', guard: '利润回吐',
+  lock: '利润保护价', lock_gap: '跳空回补' };
 function node(tag, text, cls) {
   const item = document.createElement(tag);
   if (cls) item.className = cls;
@@ -26,7 +28,7 @@ function table(labels, items) {
 const pnl = n => node('span', sign(n), tone(n));
 
 export function swingInterval(w) {
-  return w.symbols.join(' + ') + '　' + new Date(w.start).toISOString().slice(0, 10) + ' 至 ' + day(w.end - 1);
+  return w.symbols.join(' + ') + '　' + day(w.start, true) + ' 至 ' + day(w.end - 1, spansYears(w.start, w.end));
 }
 
 export function duration(minutes) {
@@ -66,6 +68,7 @@ function plot(w, primary, comparison, primaryLabel) {
   const balances = curves.flat().map(p => p[1]);
   const floor = Math.floor(Math.min(...balances) / 5) * 5;
   const cap = Math.max(floor + 5, Math.ceil(Math.max(...balances) / 5) * 5);
+  const withYear = spansYears(w.start, w.end);
   const x = t => (t - w.start) / (w.end - w.start) * 1000;
   const y = value => (cap - value) / (cap - floor) * 200;
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -99,7 +102,7 @@ function plot(w, primary, comparison, primaryLabel) {
     at.style.left = x(t) / 10 + '%';
     index = times.findLastIndex(ts => ts <= t);
     box.setAttribute('aria-valuenow', index);
-    values.replaceChildren(node('span', t === w.end ? '期末' : time(t)),
+    values.replaceChildren(node('span', t === w.end ? '期末' : time(t, withYear)),
       node('b', primaryLabel + ' ' + usd(equityAt(primary.closedCurve, t)), 'curve-primary'),
       node('b', comparison.label + ' ' + usd(equityAt(comparison.closedCurve, t)), 'curve-reference'));
     box.setAttribute('aria-valuetext', Array.from(values.children, n => n.textContent).join('，'));
@@ -114,7 +117,10 @@ function plot(w, primary, comparison, primaryLabel) {
   });
   box.append(svg, at);
   const dates = node('div', null, 'curve-dates');
-  for (let i = 0; i <= 4; i++) dates.append(node('span', day(w.start + (w.end - w.start - 1) * i / 4)));
+  const intervals = withYear ? 2 : 4;
+  for (let i = 0; i <= intervals; i++) {
+    dates.append(node('span', day(w.start + (w.end - w.start - 1) * i / intervals, withYear)));
+  }
   box.addEventListener('pointermove', e => {
     const rect = box.getBoundingClientRect();
     inspect(w.start + (w.end - w.start) * (e.clientX - rect.left) / rect.width);
@@ -276,6 +282,8 @@ function grossFromFill(f) {
 
 function fillList(main) {
   if (!main.fills.length) return node('p','本段无模拟平仓。');
+  const curve = main.closedCurve;
+  const withYear = curve?.length && spansYears(curve[0][0], curve.at(-1)[0]);
   const panel = node('div');
   const filters = node('div', null, 'fill-filters');
   const side = node('select'), result = node('select'), list = node('div', null, 'fills');
@@ -298,18 +306,18 @@ function fillList(main) {
     list.replaceChildren(...fills.map(f => {
       const details = node('details');
       const title = node('summary');
-      title.append(node('span', time(f.entryTime)), node('b', f.symbol + (f.direction === 'long' ? ' 多' : ' 空')),
+      title.append(node('span', time(f.entryTime, withYear)), node('b', f.symbol + (f.direction === 'long' ? ' 多' : ' 空')),
         node('span', exitName[f.exitReason] + (f.overBudget ? ' · 超额' : '')), pnl(f.netPnl));
       details.append(title);
       if (showGross) {
         details.append(node('p', '参考价差 ' + sign(grossFromFill(f)) + '　扣费净额 ' + sign(f.netPnl) + ' USDT'));
       }
       if (Number.isFinite(f.signalTime) && Number.isFinite(f.reference)) {
-        details.append(node('p', '信号生效 ' + time(f.signalTime) + '　入场参考价 ' + Number(f.reference.toPrecision(9)) +
+        details.append(node('p', '信号生效 ' + time(f.signalTime, withYear) + '　入场参考价 ' + Number(f.reference.toPrecision(9)) +
           '　持仓 ' + duration((f.exitTime - f.entryTime) / 60000)));
       }
-      details.append(node('p', '开仓 ' + time(f.entryTime) + ' @ ' + f.entryPrice +
-        '　平仓 ' + time(f.exitTime) + ' @ ' + f.exitPrice + '　' + f.contracts + ' 张'),
+      details.append(node('p', '开仓 ' + time(f.entryTime, withYear) + ' @ ' + f.entryPrice +
+        '　平仓 ' + time(f.exitTime, withYear) + ' @ ' + f.exitPrice + '　' + f.contracts + ' 张'),
         node('p', '止损参考价 ' + usd(f.stopPrice) + (f.targetPrice === null ? '　不设固定止盈' : '　止盈参考价 ' + usd(f.targetPrice)) +
           '　计划风险 ' + f.plannedRisk.toFixed(4) + ' USDT'),
         node('p', '预算 ' + f.budget.toFixed(4) + ' USDT　实际亏损 ' +

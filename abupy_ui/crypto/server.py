@@ -19,6 +19,8 @@ ASSETS = {"index.html", "style.css", "view.js", "feed.js", "paper.js", "paper.cs
           "reports/perpetual-2026-12-14.md", "reports/cost-study.md", "reports/cost-study.json",
           "chart-data.js", "lab.js", "swing-lab.js", "reports/swing-plan.md",
           "reports/timing-study.md", "reports/timing-plan.md", "reports/timing-study.json",
+          "reports/refinement-plan.md", "reports/rotation-plan.md", "reports/confirmation-plan.md",
+          "reports/cycle-plan.md", "reports/cycle-study.json", "reports/cycle-study.md",
           "reports/flow-plan.md", "reports/flow-study.json", "reports/flow-study.md",
           "reports/entry-plan.md", "reports/entry-cost-plan.md", "reports/entry-study.json", "reports/entry-study.md",
           "reports/regime-plan.md", "reports/trend-plan.md", "reports/validation-study.json",

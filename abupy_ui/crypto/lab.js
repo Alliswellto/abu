@@ -14,13 +14,33 @@ const color = n => n < 0 ? 'negative' : n > 0 ? 'positive' : '';
 const wins = m => m.trades ? [m.wins, m.trades].join(' / ') + '  (' + amount(m.winRate) + '%)' : '无平仓';
 const beforeCosts = m => m.netPnl + m.fees + m.slippage - m.fundingCash;
 let report, study = document.querySelector('[data-lab][aria-pressed="true"]')?.dataset.lab || 'entry', generation = 0;
+let cycleRound;
 const cache = new Map();
-const index = { entry: 0, validation: 0, timing: 0, abu: 0, swing: 0, cost: 0 };
+const index = { entry: 0, cycle: 0, validation: 0, timing: 0, abu: 0, swing: 0, cost: 0 };
+
+function currentReport() {
+  if (study !== 'cycle') return report;
+  return { third: report.refinement, fourth: report.rotation, fifth: report.confirmation }[cycleRound] ?? report;
+}
+
+function updateWindows() {
+  const select = el('lab-window');
+  select.replaceChildren(...currentReport().windows.map((sample, i) => {
+    if (['entry', 'cycle', 'validation', 'timing'].includes(study)) return new Option(sample.label, i);
+    if (study !== 'cost') return new Option(swingInterval(sample), i);
+    const last = new Date(Date.parse(sample.end) - 86400000).toISOString().slice(0, 10);
+    return new Option(sample.start + ' 至 ' + last, i);
+  }));
+  select.value = index[study];
+  select.disabled = false;
+  render();
+}
 
 function render() {
   index[study] = Number(el('lab-window').value);
-  const selected = report.windows[index[study]];
+  const selected = currentReport().windows[index[study]];
   if (study === 'entry') return showEntry(selected);
+  if (study === 'cycle') return showCycle(selected);
   if (study === 'validation') return showValidation(selected);
   if (study === 'timing') return showTiming(selected);
   if (study === 'abu') return showAbu(selected);
@@ -96,19 +116,30 @@ function render() {
   el('lab-body').replaceChildren(header, grid);
 }
 
+function selectStudy(key) {
+  study = key;
+  for (const tab of document.querySelectorAll('[data-lab]')) {
+    tab.setAttribute('aria-pressed', String(tab.dataset.lab === study));
+  }
+}
+
 el('lab-window').addEventListener('change', render);
 for (const button of document.querySelectorAll('[data-lab]')) {
   button.addEventListener('click', () => {
     if (button.dataset.lab === study) return;
-    study = button.dataset.lab;
-    for (const tab of document.querySelectorAll('[data-lab]')) {
-      tab.setAttribute('aria-pressed', String(tab.dataset.lab === study));
-    }
-    openLab();
+    selectStudy(button.dataset.lab);
+    loadStudy();
   });
 }
 
-export async function openLab() {
+export function openLab() {
+  if (globalThis.location?.hash === '#lab' && new URLSearchParams(location.search).get('study') === 'cycle') {
+    selectStudy('cycle');
+  }
+  return loadStudy();
+}
+
+async function loadStudy() {
   const seq = ++generation;
   const current = study;
   const select = el('lab-window');
@@ -123,26 +154,29 @@ export async function openLab() {
       data = await response.json();
     }
     if (seq !== generation) return;
-    const venue = { validation: 'multi', entry: 'Binance / OKX' }[current] || 'okx';
+    const venue = { validation: 'multi', entry: 'Binance / OKX', cycle: 'Binance' }[current] || 'okx';
     const market = current === 'entry' ? data.market ?? 'perp' : data.market;
     if (data.venue !== venue || market !== 'perp' || !data.windows?.length) throw Error();
-    select.replaceChildren(...data.windows.map((sample, i) => {
-      if (['entry', 'validation', 'timing'].includes(current)) return new Option(sample.label, i);
-      if (current !== 'cost') return new Option(swingInterval(sample), i);
-      const last = new Date(Date.parse(sample.end) - 86400000).toISOString().slice(0, 10);
-      return new Option(sample.start + ' 至 ' + last, i);
-    }));
-    select.value = index[current];
-    select.disabled = false;
     report = data;
-    render();
+    if (current === 'cycle' && !cycleRound) {
+      cycleRound = report.rotation?.windows?.length ? 'fourth' : report.refinement?.windows?.length ? 'third' : 'second';
+      const query = new URLSearchParams(globalThis.location?.search);
+      if (query.get('study') === 'cycle') {
+        const requested = query.get('round');
+        const available = { third: report.refinement, fourth: report.rotation, fifth: report.confirmation };
+        if (available[requested]?.windows?.length) cycleRound = requested;
+        const i = currentReport().windows.findIndex(w => String(w.year) === query.get('window'));
+        if (i >= 0) index.cycle = i;
+      }
+    }
+    updateWindows();
     cache.set(current, data);
     if (current === 'entry') await loadFlow(data, seq);
   } catch {
     if (seq !== generation) return;
     cache.delete(current);
     const retry = node('button', '重新读取');
-    retry.onclick = openLab;
+    retry.onclick = loadStudy;
     el('lab-body').replaceChildren('研究结果暂不可用。', retry);
   }
 }
@@ -281,12 +315,12 @@ function showValidation(w) {
     ledger(first, w.variants, 'validation-ledger'));
 }
 
-function resultCards(variants, primary, showCosts = false) {
+function resultCards(variants, primary, showCosts = false, badge = '主方案') {
   const cards = node('dl', null, 'lab-comparison timing-cards');
   for (const v of variants) {
     const card = node('div');
     const label = node('dt', v.label);
-    if (v === primary) label.append(node('b', '主方案'));
+    if (v === primary) label.append(node('b', badge));
     card.append(label, node('dd', signed(v.netPnl), color(v.netPnl)),
       node('span', '期末 ' + amount(v.equity) + ' · 回撤 ' + amount(v.maxDrawdownPct) + '%'),
       node('span', '平仓 ' + v.trades + ' 笔 · 每笔 ' + (v.trades ? signed(v.perTrade) : '—')),
@@ -300,6 +334,212 @@ function resultCards(variants, primary, showCosts = false) {
     cards.append(card);
   }
   return cards;
+}
+
+function changeRound(round, current) {
+  if (round === cycleRound) return;
+  cycleRound = round;
+  const windows = currentReport().windows;
+  // Match an unavailable period by the nearest start, including the extra December window.
+  const distance = w => Math.abs(w.start - current.start);
+  const match = windows.find(w => w.year === current.year) ??
+    windows.reduce((a, b) => distance(b) < distance(a) ? b : a);
+  index.cycle = windows.indexOf(match);
+  updateWindows();
+  el('cycle-' + round).focus?.({ preventScroll: true });
+}
+
+function showCycle(w) {
+  const intro = fundingNote({ symbols: ['BTC', 'ETH'], source: report.venue, ...w });
+  if (currentReport() !== report) intro.append(' ', w.note);
+  intro.append(' 卡片显示历史模拟累计净盈亏，未接入交易账户。');
+  const results = node('div');
+  if (report.primary === 'cycle') {
+    renderCycle(results, w, report.primary);
+    el('lab-body').replaceChildren(intro, results);
+    return;
+  }
+  const heading = node('div', null, 'lab-picker cycle-picker');
+  const picker = node('div', null, 'switch');
+  picker.setAttribute('role', 'group');
+  picker.setAttribute('aria-label', '选择持仓量研究轮次');
+  const rounds = {
+    first: { label: '第一轮 · 增减仓', keys: ['cycle', 'control', 'build', 'unwind'] },
+    second: { label: '第二轮 · 双币同向', keys: [report.primary, 'cycle', 'alignedPrice', 'exit'] },
+  };
+  if (report.refinement?.windows?.length) {
+    rounds.third = { label: '第三轮 · 多空分开', keys: [report.refinement.primary, 'baseline', 'guard', 'longOnly'] };
+  }
+  if (report.rotation?.windows?.length) {
+    rounds.fourth = { label: '第四轮 · 滚动筛选', keys: ['fast', 'pulse', 'quiet', 'volume', 'baseline'] };
+  }
+  if (report.confirmation?.windows?.length) {
+    rounds.fifth = { label: '第五轮 · 放量复核', keys: ['rising', 'agree', 'cool', 'pulse', 'baseline'] };
+  }
+  for (const [round, { label }] of Object.entries(rounds)) {
+    const button = node('button', label);
+    button.type = 'button';
+    button.id = 'cycle-' + round;
+    button.setAttribute('aria-pressed', String(round === cycleRound));
+    button.addEventListener('click', () => changeRound(round, w));
+    picker.append(button);
+  }
+  heading.append(picker, intro);
+  const order = rounds[cycleRound].keys;
+  const keys = w.primary ? [w.primary, ...order.filter(key => key !== w.primary)] : order;
+  if (cycleRound === 'third' && w.variants.lock) {
+    keys.push('lock');
+    intro.append(' 查看原回放结果后追加了「' + w.variants.lock.label + '」作对照，仍需独立验证。');
+  }
+  if (keys.length > 4) results.className = 'cycle-extra';
+  const variants = Object.fromEntries(keys.map(key => [key, w.variants[key]]));
+  const first = cycleRound === 'first';
+  renderCycle(results, { ...w, variants, note: first ? w.firstNote : w.note,
+    stress: first ? w.firstStress : w.stress }, keys[0]);
+  el('lab-body').replaceChildren(heading, results);
+}
+
+function cycleSelection(w) {
+  const { years, scores, selected, counts } = w.selection;
+  const box = node('div', null, 'cycle-selection');
+  const list = node('dl');
+  for (const [key, v] of Object.entries(w.variants)) {
+    if (!Number.isFinite(scores[key])) continue;
+    const item = node('div');
+    const title = node('dt', v.label);
+    const count = counts?.[key];
+    if (Number.isInteger(count)) {
+      title.append(node('small', '多单 ' + count + ' 笔' + (count < 30 ? ' · 样本不足' : '')));
+    }
+    item.append(title, node('dd', signed(scores[key]), color(scores[key])));
+    list.append(item);
+  }
+  box.append(node('h3', years.join('、') + ' 年保守评分 · USDT'),
+    node('p', '本期选用「' + w.variants[selected].label + '」。逐年取去掉最大盈利单、提高手续费、延迟数据、' +
+      '交换同分钟优先顺序四项中最低净额，再算三年平均值。只在累计多单 ≥ 30 笔的组里选最高分。'), list);
+  return box;
+}
+
+function cycleStress(w) {
+  const box = node('div', null, 'cycle-stress');
+  const table = node('table');
+  const head = table.createTHead().insertRow();
+  head.append(node('th', '方案'), node('th', '费率 0.15%'), node('th', '滞后 15 分钟'));
+  const body = table.createTBody();
+  const rows = w.stresses ? Object.entries(w.variants).map(([key, v]) => [v.label, w.stresses[key]]) :
+    [['主方案', w.stress]];
+  if (w.variants.lock && w.lockStress) rows.push([w.variants.lock.label, w.lockStress]);
+  const tests = ['fee', 'delay'];
+  if (w.stresses) {
+    tests.push('reverse');
+    head.append(node('th', 'ETH 优先'));
+  }
+  const joint = w.stresses?.[w.primary]?.joint;
+  if (joint) {
+    tests.push('joint');
+    head.append(node('th', '增费与滞后'));
+  }
+  for (const [label, runs] of rows) {
+    const row = body.insertRow();
+    row.insertCell().textContent = label;
+    for (const key of tests) {
+      const run = runs[key];
+      const cell = row.insertCell();
+      cell.append(run.trades + ' 笔 · ', node('span', signed(run.netPnl), color(run.netPnl)));
+      if (w.stresses) cell.append(node('small', '回撤 ' + amount(run.maxDrawdownPct) + '%'));
+    }
+  }
+  let note = w.stresses ?
+    '依次测试单边手续费升至 0.15%、参考数据改用 15 分钟前的记录、同一分钟两币同类触价时改为 ETH 优先。开盘触价仍先于盘中触价。' :
+    '每次只改变一项。单边手续费从 0.10% 升至 0.15%，或改用 15 分钟前的持仓量和同期价格。';
+  if (joint) note += '最后一列同时采用 0.15% 单边手续费和 15 分钟数据滞后。';
+  box.append(node(w.stresses ? 'h2' : 'h3', '压力测试 · 扣费净盈亏（USDT）'), node('p', note), table);
+  return box;
+}
+
+function quarterTable(w) {
+  const panel = node('section', null, 'study rotation-stress');
+  panel.id = 'cycle-quarters';
+  const box = node('div', null, 'cycle-quarters');
+  const table = node('table');
+  const keys = Object.keys(w.variants);
+  const header = table.createTHead().insertRow();
+  header.append(node('th', '平仓季度'), ...keys.map(k => node('th', w.variants[k].label)));
+  const body = table.createTBody();
+  const first = new Date(w.start).getUTCFullYear();
+  for (const i of w.quarters[keys[0]].keys()) {
+    const row = body.insertRow();
+    row.insertCell().textContent = (first + Math.floor(i / 4)) + ' Q' + (1 + i % 4);
+    for (const k of keys) {
+      const value = w.quarters[k][i];
+      const cell = row.insertCell();
+      cell.textContent = signed(value);
+      cell.className = color(value);
+    }
+  }
+  box.append(table);
+  panel.append(node('h2', '跨年账户 · 季度已实现盈亏（USDT）'),
+    node('p', '按 UTC 平仓时间计入整笔净收益，未计季末浮盈浮亏。首季从 1 月 3 日起，末季截至 12 月 13 日。'), box);
+  return panel;
+}
+
+function renderCycle(results, w, primary) {
+  const main = w.variants[primary];
+  const variants = Object.values(w.variants);
+  const chart = performance(w, primary, main.label);
+  if (currentReport() === report) {
+    const benchmark = v => signed(v.netPnl) + ' USDT，最大回撤 ' + amount(v.maxDrawdownPct) + '%';
+    chart.append(node('p', '同期' + w.previous.label + '平仓 ' + w.previous.trades + ' 笔，净盈亏 ' +
+      benchmark(w.previous) + '。等额持有净盈亏 ' + benchmark(w.hold) + '。空仓收益为 0。', 'lab-note'),
+      node('p', w.note));
+  }
+  const details = node('details');
+  details.append(node('summary', '回放方法与限制'), ...currentReport().notes.map(note => node('p', note)));
+  if (w.selection) chart.append(cycleSelection(w));
+  if (w.stress && !w.stresses) chart.append(cycleStress(w));
+  chart.append(details);
+
+  const panel = node('section', null, 'study validation-compare cycle-compare');
+  const table = node('table');
+  const head = table.createTHead().insertRow();
+  head.append(node('th', '指标 · USDT'), ...variants.map(v => node('th', v.label)));
+  const body = table.createTBody();
+  for (const [name, get, format = signed] of [
+    ['多单胜 / 平仓', v => v.byDirection.long, wins],
+    ['多单净盈亏', v => v.byDirection.long.netPnl],
+    ['空单胜 / 平仓', v => v.byDirection.short, wins],
+    ['空单净盈亏', v => v.byDirection.short.netPnl],
+    ['价差盈亏', v => v.grossPnl ?? beforeCosts(v)],
+    ['手续费', v => -v.fees],
+    ['滑点与取整', v => -v.slippage],
+    ['资金费收支', v => v.fundingCash, n => (n > 0 ? '+' : '') + n.toFixed(4)],
+    ['扣费净盈亏', v => v.netPnl],
+    ['剔除最大盈利后', v => v.withoutBest],
+  ]) {
+    const row = body.insertRow();
+    row.insertCell().textContent = name;
+    for (const v of variants) {
+      const value = get(v);
+      const cell = row.insertCell();
+      cell.textContent = format(value);
+      if (format === signed) cell.className = color(value);
+    }
+  }
+  const comparison = node('div', null, 'cycle-table');
+  comparison.append(table);
+  panel.append(node('h2', '多空表现与交易成本'), comparison,
+    node('small', '最后一行从扣费净盈亏中减去最大一笔盈利，其余成交保持不变。'));
+  const grid = node('div', null, 'lab-grid');
+  grid.append(chart, panel);
+  const badge = cycleRound === 'fifth' ? '探索组' : cycleRound === 'fourth' && !w.selection ? '参考组' : '主方案';
+  results.replaceChildren(resultCards(variants, main, false, badge), grid);
+  if (w.stresses) {
+    const stress = node('section', null, 'study rotation-stress');
+    stress.append(cycleStress(w));
+    results.append(stress);
+  }
+  if (w.quarters) results.append(quarterTable(w));
+  results.append(ledger(main, w.variants, 'cycle-ledger'));
 }
 
 function showEntry(w) {

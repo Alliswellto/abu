@@ -50,6 +50,44 @@ class BinanceArchiveTest(unittest.TestCase):
         self.assertEqual(result["funding"][0], dict(fundingTime=self.start, realizedRate="-2.7E-7", markPrice="100.00"))
         self.assertIn("approximate", result["markPriceSource"])
 
+    def test_legacy_headerless_minutes_preserve_first_bar_funding_and_hashes(self):
+        for args in (("BTC", 2021, 1), ("ETH", 2021, 12), ("BTC", 2020, 1), ("ETH", 2020, 12)):
+            t = archive._month(*args)[0]
+            klines, rates = (self.cache / Path(name).name for name in archive._files(*args))
+            stop = t + archive.EIGHT_HOURS
+            bars = [self.minute(i) for i in range(t, stop, archive.MINUTE)]
+            hashes = {klines.name: local_zip(klines, bars),
+                      rates.name: local_zip(rates, [archive.RATES, f"{t+5},8,0.0001"])}
+            with self.subTest(args=args), patch.object(archive, "_month", return_value=(t, stop)):
+                result = archive.load_month(self.cache, *args, flow=True)
+                self.assertEqual(result["sha256"], hashes)
+                self.assertEqual(result["bars"][0]["t"], t)
+                self.assertEqual(len(result["bars"]), 480)
+                self.assertEqual(result["bars"][0]["count"], 33)
+                self.assertEqual(result["funding"][0]["markPrice"], "100.00")
+                local_zip(rates, [f"{t+5},8,0.0001"])
+                with self.assertRaisesRegex(ValueError, "列名"):
+                    archive.load_month(self.cache, *args)
+                klines.write_bytes(b"tampered")
+                with self.assertRaisesRegex(ValueError, "SHA-256"):
+                    archive.load_month(self.cache, *args)
+
+    def test_headerless_minutes_restricted_to_valid_legacy_first_row(self):
+        for year in (2019, 2020, 2021, 2022):
+            args = ("ETH", year, 1)
+            t = archive._month(*args)[0]
+            path = self.cache / Path(archive._files(*args)[0]).name
+            first = self.minute(t)
+            invalid = [first] if year not in (2020, 2021) else [
+                self.minute(t + archive.MINUTE), first.rsplit(",", 1)[0],
+                first.replace(",33,", ",count,"), first.replace(",590.0,", ",wrong,"),
+                first.replace(str(t+59999), str(t+60000)),
+            ]
+            for record in invalid:
+                local_zip(path, [record])
+                with self.subTest(year=year, record=record), self.assertRaisesRegex(ValueError, "列名"):
+                    archive.load_month(self.cache, *args)
+
     def test_cadence_and_rates_are_required(self):
         t = self.start
         second = t + archive.EIGHT_HOURS

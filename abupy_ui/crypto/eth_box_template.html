@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ABU · ETH 突破与箱体复盘</title>
+<style>
+:root{color-scheme:light;--ink:#142e40;--muted:#536a7b;--line:#d8e2e8;--blue:#2057a0;--pale:#edf4fd}
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7f9;color:var(--ink);font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1180px;margin:auto;padding:24px}
+header,.row,.tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}header,.row{justify-content:space-between}
+h1,h2,p{margin:0}h1{font-size:27px}h2{font-size:17px}small,.hint,footer{font-size:13px;font-weight:400;color:var(--muted)}
+.brand{font-size:12px;letter-spacing:.12em;color:var(--blue);font-weight:650}
+section{margin-top:14px;background:white;border:1px solid var(--line);border-radius:14px;padding:14px 18px}
+button,summary,select{cursor:pointer;font:inherit;color:inherit}
+select{border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:white;max-width:100%}
+button{border:0;padding:2px;background:transparent;color:var(--blue);font-weight:600}
+button:hover{text-decoration:underline}summary:hover,tr.active td{background:var(--pale)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.up{color:#027659}.down{color:#b43c2f}
+.hint,footer,.scroll{margin-top:9px}.scroll{overflow:auto;overscroll-behavior:contain}
+#months,#comparison,#conflicts{max-height:290px}#trades{max-height:520px}
+table{font-size:13px;text-align:right;width:100%;border-collapse:collapse;white-space:nowrap}
+th,td{padding:7px 9px;border-bottom:1px solid var(--line)}th{font-weight:550;background:#f4f7f9;color:var(--muted);position:sticky;top:0;z-index:1}
+td:first-child,th:first-child{position:sticky;left:0;text-align:left}th:first-child{z-index:2}td:first-child{background:white}
+#stats{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:12px;background:var(--pale);color:#214774;padding:10px 12px;border-radius:8px}
+#diagnosis{border-left:4px solid #b88530}#diagnosis h2{color:#845714}
+details{border-top:1px solid var(--line)}details[open]{background:#f6f9fb}
+summary{display:grid;grid-template-columns:1.4fr 1fr 1.2fr .8fr .8fr;gap:6px;padding:9px;align-items:center}
+summary::-webkit-details-marker{display:none}summary b:last-child{text-align:right}
+summary b:first-child::before{content:'＋';margin-right:5px;color:var(--blue)}details[open] summary b:first-child::before{content:'−'}
+.note{padding:0 12px 12px;overflow-wrap:anywhere}
+@media(max-width:700px){main{padding:16px 10px}section{padding:12px}h1{font-size:23px}.tools{gap:6px}select,summary,button{font-size:13px}
+small,.hint{font-size:12px}summary{grid-template-columns:1.6fr 1fr 1fr;padding:8px 0}summary b:last-child{grid-row:1;grid-column:3}summary small{grid-column:span 2}}
+</style>
+<main>
+<header>
+  <div><div class="brand">ABU　/　ETH 永续合约</div><h1>突破与箱体交易复盘</h1></div>
+  <div>
+    <div class="tools"><select id="period" aria-label="区间" autocomplete="off"></select>
+      <select id="scenario" aria-label="成交条件" autocomplete="off"></select></div>
+    <p id="range" class="hint"></p>
+  </div>
+</header>
+<section>
+  <div class="row"><h2>同一账户规则下的方案对照</h2><small>各方案独立从 700 U 起算 · 10 倍逐仓</small></div>
+  <p class="hint" id="effect" aria-live="polite"></p>
+  <div class="scroll" id="comparison"></div>
+  <p class="hint">点击方案名称查看明细。箱体净额只计入该方案实际成交的箱体交易。账户差额还包括核心交易的变化，按同区间、同成交条件比较。</p>
+  <div class="row hint"><select id="plan" aria-label="当前方案" autocomplete="off"></select><small id="activity"></small></div>
+  <div id="stats" aria-live="polite"></div>
+  <p class="hint" id="matching"></p>
+  <div id="conflicts" class="scroll"></div>
+</section>
+<section id="diagnosis">
+  <div class="row"><h2>箱体开仓时，核心账户在持仓吗？</h2><small>独立箱体回放 · 随区间和成交条件切换</small></div>
+  <div class="scroll" id="overlap"></div>
+  <p class="hint">将箱体单独运行，再按开仓当时核心账户的状态分组。核心已持仓时，合并账户可能无法执行该笔箱体交易。分组净额不能直接叠加到核心收益上。</p>
+</section>
+<section>
+  <div class="row"><h2>逐月表现 <small id="current"></small></h2><small>点击月份筛选交易，再点一次还原</small></div>
+  <div class="scroll" id="months"></div>
+  <p class="hint">* 表示未覆盖整月。月度收益按月末权益计算，逐笔记录按 UTC 开仓月份展示整笔净额。</p>
+</section>
+<section>
+  <div class="row"><h2>成交记录 <small id="count"></small></h2>
+    <div class="tools"><select id="month" aria-label="开仓月" autocomplete="off"></select>
+      <select id="source" aria-label="信号来源" autocomplete="off">
+        <option value="">全部信号</option><option value="box">仅箱体</option><option value="breakout">仅核心突破</option><option value="reduced">仅降仓交易</option>
+      </select></div>
+  </div>
+  <p class="hint">按开仓时间倒序排列。展开任意一笔查看入场依据、计划风险和交易成本。</p>
+  <div id="trades" class="scroll"></div>
+</section>
+<footer>净收益已计入手续费、滑点与资金费。剔除最大盈利按实际净额直接扣减，不重算后续仓位。历史回放不保证未来收益。</footer>
+</main>
+<script>
+const data=__ETH_BOX__;
+const $=id=>document.getElementById(id),ok=Number.isFinite;
+const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const fmt=(v,unit='',sign=false,d=2)=>ok(v)?(sign&&v>0?'+':'')+v.toFixed(d)+unit:'—';
+const cash=v=>fmt(v,' U',true),count=v=>fmt(v,'',false,0),pct=v=>fmt(v,'%'),rate=v=>fmt(v,'%',true);
+const ink=v=>'<b class="'+(v>0?'up':v<0?'down':'')+'">'+cash(v)+'</b>';
+const time=t=>ok(t)?new Date(t).toISOString().slice(0,16).replace('T',' '):'—';
+const option=(k,v)=>'<option value="'+esc(k)+'">'+esc(v)+'</option>';
+const options=map=>Object.entries(map).map(([k,v])=>option(k,v)).join('');
+const button=(k,text)=>'<button data-key="'+esc(k)+'">'+esc(text)+'</button>';
+const table=(fields,rows)=>'<table><thead><tr>'+fields.map(f=>'<th>'+esc(f)+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table>';
+const row=(values,active=false)=>'<tr class="'+(active?'active':'')+'">'+values.map(v=>'<td>'+v+'</td>').join('')+'</tr>';
+const valid=r=>!r?.unavailable&&ok(r?.net);
+let current={};
+const periodNames={review:'复核期',dev:'开发期',full:'连续期'};
+$('period').innerHTML=Object.keys(data.windows).map(k=>option(k,periodNames[k]||k)).join('');
+$('scenario').innerHTML=options(data.cases);
+$('plan').innerHTML=options(data.labels);
+$('period').value=data.windows.review?'review':Object.keys(data.windows)[0];
+$('scenario').value='base';
+$('plan').value='mixed';
+$('source').value='';
+$('period').onchange=()=>{$('month').value='';render()};
+$('scenario').onchange=render;
+$('plan').onchange=()=>{$('source').value='';render()};
+$('comparison').onclick=e=>{if(e.target.dataset.key){$('plan').value=e.target.dataset.key;$('plan').onchange()}};
+$('months').onclick=e=>{
+  const k=e.target.dataset.key;
+  if(k){$('month').value=k===$('month').value?'':k;filter()}
+};
+$('month').onchange=filter;
+$('source').onchange=ledger;
+function render(){
+  const w=data.windows[$('period').value],sc=$('scenario').value,plan=$('plan').value;
+  const read=k=>w.results[k]?.[sc]||{};
+  const base=read('mid'),r=read(plan);
+  current=valid(r)?{...r,trades:data.fills?r.trades.map(i=>data.fills[i]):r.trades}:{};
+  $('range').textContent=w.start+' 至 '+new Date(Date.parse(w.end)-86400000).toISOString().slice(0,10)+' UTC';
+  $('effect').textContent=valid(r)&&valid(base)&&plan!=='mid'?
+    data.labels[plan]+'相对核心，开仓天数变化 '+fmt(r.activeDays-base.activeDays,' 天',true,0)+
+    '，账户净收益变化 '+cash(r.net-base.net)+'，最大回撤变化 '+fmt(r.dd-base.dd,' 个百分点',true)+'。':'';
+  $('comparison').innerHTML=table(['方案','账户净收益','较核心差额','最大回撤','开仓数','开仓天数','箱体笔数','箱体净额','箱体去前三笔盈利'],
+    Object.entries(data.labels).map(([k,label])=>{
+      const v=read(k);
+      const extra=v.extraN>0;
+      const fields=valid(v)?[ink(v.net),k!=='mid'&&valid(base)?ink(v.net-base.net):'—',pct(v.dd),count(v.n),count(v.activeDays),
+        count(v.extraN),extra?cash(v.extraNet):'—',extra?cash(v.extraW3):'—']:[esc(v.unavailable||'暂无数据'),...Array(7).fill('—')];
+      return row([button(k,label),...fields],k===plan);
+    }));
+  $('activity').textContent=valid(r)?'共 '+count(r.n)+' 笔，日均 '+fmt(r.daily,'',false,3)+' 笔，盈利 '+count(r.wins)+' 笔　·　降仓 '+count(r.lowerN)+' 笔　·　强平 '+count(r.liquidations)+' 次':'';
+  $('stats').innerHTML=valid(r)?[
+    '期末权益 '+fmt(700+r.net,' U'),'账户去前三笔盈利 '+cash(r.w3),'去前五笔盈利 '+cash(r.w5),
+    '完整月盈利 '+count(r.positive)+' 个，亏损 '+count(r.negative)+' 个'
+  ].map(s=>'<span>'+s+'</span>').join(''):esc(r.unavailable||'暂无对应结果。');
+  const c=current.compare;
+  $('matching').textContent=c&&plan!=='mid'&&valid(base)?
+    '与核心共同成交 '+count(c.common)+' 笔，净额变化 '+cash(c.commonDelta)+'。新增 '+count(c.new)+' 笔，净额 '+cash(c.newNet)+
+    '。未成交的核心交易 '+count(c.missed)+' 笔，原净额 '+cash(c.missedNet)+'。'+
+    (ok(c.episodes?.withoutThree)?'按持仓和冷却重叠分组，剔除相对表现最好的三组后，期末权益相对核心变化 '+rate(c.episodes.withoutThree)+'。':''):'';
+  const conflicts=plan==='mixed'&&valid(r)?w.conflicts?.[sc]:null;
+  $('conflicts').innerHTML=conflicts?.length?
+    '<p class="hint">错过的核心交易 · 按触价时间核对。占仓交易可能重复出现，整笔净额仅供对照。</p>'+
+    table(['核心触价 UTC','方向','核心原净额','当时状态','占用来源','对应开仓 UTC','对应整单净额'],
+      conflicts.map(t=>row([time(t.hit),t.direction==='long'?'多':'空',ink(t.net),esc(t.status),
+        t.source==='box'?'箱体':t.source==='breakout'?'核心':'—',time(t.entry),ink(t.otherNet)]))):'';
+  const groups=w.overlap?.[sc];
+  $('overlap').innerHTML=Array.isArray(groups)&&groups.length?table(['核心账户状态','箱体笔数','毛价差','净成本','净收益','剔除最大三笔盈利'],
+    groups.map(g=>row([esc(g.label),count(g.n),cash(g.gross),fmt(g.cost,' U'),ink(g.net),cash(g.w3)]))):'暂无对应分组。';
+  $('current').textContent=data.labels[plan]+' · '+data.cases[sc];
+  const old=$('month').value, months=current.months||[];
+  $('month').innerHTML=option('','全部月份')+months.map(m=>option(m.month,m.month+(m.complete?'':'*'))).join('');
+  $('month').value=months.some(m=>m.month===old)?old:'';
+  filter();
+}
+function filter(){
+  const month=$('month').value, months=current.months||[];
+  $('months').innerHTML=months.length?table(['开仓月','月初权益','月末权益','月净收益','月收益率','月内回撤','开仓数'],
+    months.map(m=>row([button(m.month,m.month+(m.complete?'':'*')),fmt(m.open),fmt(m.close),ink(m.net),rate(m.pct),pct(m.dd),count(m.entries)],month===m.month))):'暂无月份。';
+  ledger();
+}
+function ledger(){
+  const month=$('month').value,source=$('source').value;
+  const trades=(current.trades||[]).filter(t=>time(t.entry).startsWith(month)&&(source==='reduced'?t.reduced:!source||source===t.source)).sort((a,b)=>b.entry-a.entry);
+  $('count').textContent=data.labels[$('plan').value]+' · '+trades.length+' 笔';
+  $('trades').innerHTML=trades.map(t=>{
+    const names={floor:'余仓保护',target:'止盈',guard:'提前保护',stop:'止损',timeout:'到期',liquidation:'强平',window_end:'样本结束'};
+    const reason=(t.reason||'').replace(/_gap$/,'');
+    const exit=(names[reason]||esc(reason))+(t.reason?.endsWith('_gap')?'（跳空）':'');
+    return '<details><summary><b>'+time(t.entry)+'</b><span>'+(t.source==='box'?'箱体':'核心突破')+' · '+(t.direction==='long'?'做多':'做空')+
+      '</span><small>'+exit+' '+time(t.exit)+'</small><span>'+rate(t.accountPct)+'</span>'+ink(t.net)+'</summary>'+
+      '<div class="note"><p>'+esc(t.explanation||'暂无入场说明。')+'</p><p class="hint">信号 '+time(t.signal)+'　计划风险 '+pct(t.riskPct)+
+      '　开仓 '+fmt(t.price)+'　初始止损 '+fmt(t.stop)+'　目标 '+fmt(t.target)+'</p><p class="hint">手续费 '+fmt(t.fees,' U')+
+      '　滑点 '+fmt(t.slip,' U')+'　资金费净额 '+cash(t.funded)+'</p></div></details>';
+  }).join('')||'<p class="hint">当前筛选范围没有开仓记录。</p>';
+  $('trades').scrollTop=0;
+}
+render();
+</script>
+</html>

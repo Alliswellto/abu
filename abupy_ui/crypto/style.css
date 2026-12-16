@@ -333,6 +333,36 @@ main { padding-block: 18px 48px; }
 .validation-compare tbody tr:last-child { background: #f2f6ff; font-weight: 620; }
 .validation-compare td:first-child { white-space: nowrap; }
 .validation-compare .lab-note { margin-top: 10px; }
+.cycle-table { overflow-x: auto; }
+.cycle-stress h3, .cycle-selection h3 { margin: 14px 0 4px; }
+.cycle-selection dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(162px, 1fr)); gap: 4px 14px; margin: 8px 0; }
+.cycle-selection dl div { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 13px; }
+.cycle-selection dt small { display: block; font-size: 11px; }
+.cycle-selection dd { font-weight: 600; }
+.rotation-stress .cycle-stress, .cycle-quarters { overflow-x: auto; }
+.cycle-quarters :is(td,th) { padding: 7px 6px; white-space: nowrap; font-size: 13px; }
+.cycle-quarters :is(th,td):first-child { position: sticky; left: 0; background: var(--soft); }
+.rotation-stress table { min-width: 430px; }
+.rotation-stress table:has(th:nth-child(5)) { min-width: 550px; }
+.rotation-stress td small { display: block; white-space: nowrap; font-size: 12px; }
+.rotation-stress td:first-child, .rotation-stress th:first-child { position: sticky; left: 0; background-color: var(--soft); }
+.rotation-stress tbody tr:first-child { background: #f2f6ff; font-weight: 600; }
+.cycle-stress table { margin: 8px 0; }
+.cycle-stress :is(th,td) { padding: 7px 5px; font-size: 13px; }
+.cycle-stress td span { white-space: nowrap; }
+.cycle-compare :is(th,td) { padding: 8px 5px; }
+.cycle-extra .cycle-table table { min-width: 510px; }
+.cycle-extra .cycle-table :is(th,td):first-child { position: sticky; left: 0; background-color: var(--soft); }
+@media (min-width: 1151px) {
+  .cycle-extra .lab-grid { grid-template-columns: minmax(0,1fr) minmax(0,1.25fr); }
+}
+@media (min-width: 681px) and (max-width: 1080px) {
+  .cycle-extra .timing-cards { grid-template-columns: repeat(6,minmax(0,1fr)); }
+  .cycle-extra .timing-cards > div { grid-column: span 2; }
+  .cycle-extra .timing-cards > div:nth-child(-n+2) { grid-column: span 3; }
+}
+.cycle-picker { margin-bottom: 15px; }
+.cycle-picker .scope-note { flex: 1 1 480px; margin: 0; }
 .entry-control tbody tr:first-child { background: #f2f6ff; font-weight: 600; }
 .entry-control td:not(:first-child) { white-space: nowrap; }
 .entry-control details { margin-top: 12px; }

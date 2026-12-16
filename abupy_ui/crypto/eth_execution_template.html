@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ABU · ETH 单币交易复盘</title>
+<style>
+:root{color-scheme:light;--ink:#142e40;--muted:#576b7b;--line:#d8e2e8;--blue:#2057a0;--pale:#edf4fd}
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7f9;color:var(--ink);font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1180px;margin:auto;padding:24px}
+header,.row,.tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}header,.row{justify-content:space-between}
+h1,h2,p{margin:0}h1{font-size:27px}h2{font-size:17px}small,.hint,footer{font-size:13px;font-weight:400;color:var(--muted)}
+.brand{font-size:12px;letter-spacing:.1em;color:var(--blue);font-weight:650}
+section{margin-top:14px;background:white;border:1px solid var(--line);border-radius:14px;padding:14px 18px}
+button,summary,select{cursor:pointer;font:inherit}button,select{color:inherit;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:white;max-width:100%}
+button:disabled{opacity:.5;cursor:default}button:hover,button[aria-pressed=true],tr.active td{background:var(--pale)}
+summary,td button{color:var(--blue);font-weight:550}td button{padding:1px 4px;background:none;border:0}
+:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.grid b{display:block;font-weight:640;font-size:23px}.grid div{padding-left:10px;border-left:2px solid var(--line)}
+.up{color:#027659}.down{color:#b43c2f}
+.hint,footer,details,.scroll{margin-top:9px}.scroll{overflow:auto;overscroll-behavior:contain}
+#months,#comparison{max-height:292px}table{font-size:13px;text-align:right;width:100%;border-collapse:collapse;white-space:nowrap}
+th,td{padding:7px 9px;border-bottom:1px solid var(--line)}th{font-weight:550;background:#f4f7f9;color:var(--muted);position:sticky;top:0;z-index:1}
+td:first-child,th:first-child{position:sticky;left:0;text-align:left}th:first-child{z-index:2}td:first-child{background:white}
+#verdict{margin-top:14px;padding:9px 14px;background:#fff5df;color:#6b4515;border-radius:8px}
+#explanation{margin:12px 0;padding:10px 13px;background:var(--pale);border-radius:8px;color:#254569;overflow-wrap:anywhere}
+#events b{font-size:16px}#trade{max-width:min(300px,80vw)}#chart{display:block;width:100%;min-width:800px;cursor:crosshair}
+#chart text{font:13px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+@media(max-width:760px){main{padding:14px 10px}section{padding:12px}.grid{grid-template-columns:1fr 1fr}.grid b{font-size:19px}small,.hint,footer{font-size:12px}.tools{gap:5px;width:100%}select,button{font-size:13px;padding:6px 7px}h1{font-size:23px}}
+</style>
+<main>
+<header>
+  <div><div class="brand">ABU　/　ETH 永续合约</div><h1>ETH 单币交易复盘</h1></div>
+  <div>
+    <div class="tools"><select id="period" aria-label="回放区间" autocomplete="off"></select>
+      <select id="plan" aria-label="方案" autocomplete="off"></select><select id="scenario" aria-label="成交条件" autocomplete="off"></select></div>
+    <p class="hint" id="range"></p>
+  </div>
+</header>
+<p class="hint">各账户从 700 U 独立起算，10 倍逐仓，开仓保证金不超过权益的 25%。只交易 ETH，BTC 仅作趋势参照。</p>
+<p id="verdict" hidden></p>
+<section>
+  <div id="summary" aria-live="polite"></div>
+  <p class="hint" id="frequency"></p><p class="hint" id="extra"></p>
+  <p class="hint" id="matched"></p>
+  <p class="hint" id="blocks"></p>
+  <details open><summary>同一成交条件下对照全部方案</summary><div id="comparison" class="scroll"></div></details>
+  <details><summary>逐月净收益与回撤 · 点击月份筛选交易</summary>
+    <div id="months" class="scroll"></div><small>* 表示未覆盖整月。月度收益按月末权益计算，逐笔记录按开仓月份归类。</small>
+  </details>
+</section>
+<section>
+  <div class="row"><h2>逐笔复盘 <small id="count"></small></h2>
+    <div class="tools"><select id="month" aria-label="开仓月份" autocomplete="off"></select>
+      <select id="trade" aria-label="选择交易" autocomplete="off"></select>
+      <button id="prev">上一笔</button><button id="next">下一笔</button></div>
+  </div>
+  <div id="explanation" aria-live="polite"></div>
+  <div id="events" class="grid"></div>
+  <p id="twin" class="hint"></p>
+  <div class="row hint">
+    <span id="ohlc"></span><select id="view" aria-label="K 线视野" autocomplete="off">
+      <option value="full">全览 · 5 分钟</option><option value="entry">放大入场</option>
+      <option value="part" id="partZoom">放大止盈</option><option value="exit">放大离场</option>
+    </select>
+  </div>
+  <div id="viewport" class="scroll"><svg id="chart" viewBox="0 0 1080 329" role="img" aria-label="ETH 五分钟 K 线与成交标记" tabindex="0"></svg></div>
+  <p class="hint" id="cost"></p>
+</section>
+<section id="development" hidden>
+  <div class="row"><h2>增频验证</h2><small>固定为开发期 2021–2024 UTC，与上方筛选独立</small></div>
+  <p class="hint">同一账户先放入原突破，再逐步筛掉止损距离达到触发价 8%、前方有近障碍的补充信号。留意补充交易单独赚了多少。</p>
+  <div id="audits" class="scroll"></div>
+  <h2 style="margin-top:20px">四类新信号独立回放</h2>
+  <p class="hint">每类单独从 700 U 起算，单笔计划风险 1.5%。正常和三项叠加均须盈利、去掉最赚三笔后仍有盈利且没有模拟强平。</p>
+  <div id="screens" class="scroll"></div>
+</section>
+<footer>复核期正常条件下的全部方案附有 5 分钟 K 线。图上圆点标记成交，虚线表示参考价位，减仓后的红色虚线标出余仓保护价。可移动指针或使用左右键查看行情。净收益已扣手续费、滑点并计入资金费。剔除最大盈利按实际净额扣减。分组对比将同时占用账户的交易合并，剔除后按剩余各组的权益收益率复合计算，两种口径都不重新撮合。历史模拟不保证未来收益。</footer>
+</main>
+<script>
+const data=__ETH_EXECUTION__;
+const $=id=>document.getElementById(id),ok=Number.isFinite;
+const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const fmt=(n,unit='',signed=false,d=2)=>ok(n)?(signed&&n>0?'+':'')+n.toFixed(d)+unit:'—';
+const cash=n=>fmt(n,' U',true),dd=n=>fmt(n,'%'),count=n=>fmt(n,'',false,0);
+const color=n=>n>0?'up':n<0?'down':'';
+const time=t=>ok(t)?new Date(t).toISOString().slice(0,16).replace('T',' '):'—';
+const clock=t=>time(t).slice(5);
+const option=(k,label)=>'<option value="'+esc(k)+'">'+esc(label)+'</option>';
+const options=map=>Object.entries(map).map(([k,v])=>option(k,v)).join('');
+const direction=t=>t.direction==='long'?'做多':'做空';
+const cell=(label,text,detail='',c='')=>'<div><small>'+label+'</small><b class="'+c+'">'+text+'</b><small>'+detail+'</small></div>';
+const table=(labels,rows)=>'<table><thead><tr>'+labels.map(k=>'<th>'+k+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table>';
+const row=(cells,active=false)=>'<tr class="'+(active?'active':'')+'">'+cells.map(k=>'<td>'+k+'</td>').join('')+'</tr>';
+const button=(k,text)=>'<button data-key="'+esc(k)+'">'+esc(text)+'</button>';
+const checks=Object.values(data.windows).flatMap(w=>[w.checks?.base,w.checks?.allShock]);
+const status=$('verdict');
+if(checks.some(Boolean)){
+  status.hidden=false;
+  const missing=checks.some(c=>!c||c.incomplete);
+  status.textContent=missing?'对照数据不足，暂时保留原突破。':
+    (checks.every(c=>c.primary)?'主方案通过历史对照。':'保留原突破作为基准。按空间减仓只在前方没有近障碍时延后首个目标。限价对照要求至少穿过一档，严格组要求穿过 0.05%，均按相同费率。')+
+    (checks.every(c=>c.frequency)?'补充入场通过增频检查。':'补充入场未通过增频检查。');
+}
+if(data.frequency?.length||data.screen?.length){
+  $('development').hidden=false;
+  const title=r=>[esc(r.label),esc(data.cases[r.case])];
+  $('audits').innerHTML=table(['逐步调整','条件','总笔数','开仓日','补充笔数','补充净成本','补充净额','账户净额','最大回撤','强平'],
+    (data.frequency||[]).map(r=>row([...title(r),count(r.n),count(r.activeDays),count(r.extraN),fmt(r.extraCosts,' U'),
+      cash(r.extraNet),r.unavailable?esc(r.unavailable):cash(r.net),dd(r.dd),count(r.liquidations)])));
+  $('screens').innerHTML=table(['独立信号','条件','总笔数','开仓日','账户净额','去最大三笔','最大回撤','强平','两组判定'],
+    (data.screen||[]).map(r=>row([...title(r),count(r.n),count(r.activeDays),r.unavailable?esc(r.unavailable):cash(r.net),
+      cash(r.w3),dd(r.dd),count(r.liquidations),r.passed?'通过':'未通过'])));
+}
+let current={},trades=[],bars=[],pointer=0,charts={},reference=[],refLabel='';
+const series=t=>t?.bars||charts[t?.chart]||[];
+$('period').innerHTML=options({review:'复核期',dev:'开发期'});
+$('period').value='review';
+$('plan').innerHTML=options(data.labels);
+$('plan').value=data.featured||data.selected;
+$('scenario').innerHTML=options(data.cases);
+$('scenario').value='base';
+$('period').onchange=()=>{ $('month').value='';render() };
+$('plan').onchange=$('scenario').onchange=render;
+$('comparison').onclick=e=>{if(e.target.dataset.key){$('plan').value=e.target.dataset.key;render()}};
+$('months').onclick=e=>{if(e.target.dataset.key){$('month').value=e.target.dataset.key;filter()}};
+$('month').onchange=filter;
+$('trade').onchange=()=>show(Number($('trade').value));
+$('prev').onclick=()=>show(Number($('trade').value)-1);
+$('next').onclick=()=>show(Number($('trade').value)+1);
+$('view').onchange=()=>draw(Number($('trade').value));
+
+function render(){
+  const w=data.windows[$('period').value], sc=$('scenario').value, plan=$('plan').value;
+  const read=k=>w.results[k]?.[sc]||{};
+  const r=read(plan), baseline=read('base'), valid=!r.unavailable&&ok(r.net);
+  current=valid?r:{};
+  $('range').textContent=w.start+' 至 '+new Date(Date.parse(w.end)-86400000).toISOString().slice(0,10)+'　UTC';
+  $('summary').innerHTML=valid?'<div class="grid">'+
+    cell('净收益',cash(r.net),'期末 '+fmt(700+r.net,' U'),color(r.net))+
+    cell('最大回撤',dd(r.dd),'强平 '+count(r.liquidations)+' 次')+
+    cell('日均开仓',fmt(r.daily,' 笔',false,3),count(r.n)+' 笔中 '+count(r.wins)+' 笔盈利')+
+    cell('剔除最大五笔盈利后',cash(r.w5),'基准 '+cash(baseline.w5),color(r.w5))+'</div>':esc(r.unavailable||'此条件下没有可用结果。');
+  $('frequency').textContent=valid?'信号 '+count(r.signals)+' 次　·　触价 '+count(r.touches)+' 次，分布在 '+count(r.touchDays)+' 天　·　实际开仓 '+count(r.activeDays)+' 天　·　完整月盈利 '+count(r.positive)+' 个，亏损 '+count(r.negative)+' 个':'';
+  $('extra').textContent=valid&&r.extraN?'补充信号开仓 '+r.extraN+' 笔，净收益 '+cash(r.extraNet)+'，剔除其中最大三笔盈利后 '+cash(r.extraW3)+'。':'';
+  if(valid&&r.fallbacks)$('extra').textContent+='限价未成交后市价补救 '+r.fallbacks+' 次。';
+  const key=data.references?.[plan]??(plan==='recovery'?data.selected:'base'), ref=read(key), c=r.compare;
+  const change=valid&&ok(ref.net)&&plan!==key;
+  charts=w.charts||{};
+  reference=change?(ref.trades||[]):[];
+  refLabel=change?data.labels[key]:'';
+  $('matched').textContent=change?'对比「'+data.labels[key]+'」净额变化 '+cash(r.net-ref.net)+
+    (c?'。共同成交 '+c.common+' 笔，差额 '+cash(c.commonDelta)+'，其中入场价改善 '+c.improvedPrice+' 笔。新增 '+c.new+
+      ' 笔，合计 '+cash(c.newNet)+'。缺少 '+c.missed+' 笔，原合计 '+cash(c.missedNet)+'。开仓日新增 '+c.newDays+' 天，减少 '+c.lostDays+' 天。':'。'):'';
+  const groups=change&&c?.episodes;
+  const percent=v=>fmt(v,'%',true);
+  $('blocks').textContent=groups?'按两边持仓和冷却时间的重叠分为 '+groups.groups+' 组。相对期末权益差 '+percent(groups.relative)+
+    (ok(groups.withoutBest)?'。剔除最有利的一组（'+time(groups.start).slice(0,10)+' 起）后 '+percent(groups.withoutBest):'')+
+    (ok(groups.withoutThree)?'，剔除最有利的三组后 '+percent(groups.withoutThree):'')+'。':'';
+  $('comparison').innerHTML=table(['点击切换方案','净收益','最大回撤','笔数','日均','剔除最大五笔盈利','盈利月 / 亏损月'],
+    Object.entries(data.labels).map(([k,label])=>{
+      const v=read(k);
+      return row([button(k,label),...(ok(v.net)&&!v.unavailable?[cash(v.net),dd(v.dd),count(v.n),fmt(v.daily,'',false,3),
+        cash(v.w5),count(v.positive)+' / '+count(v.negative)]:[esc(v.unavailable||'暂无数据'),'—','—','—','—','—'])],k===plan);
+    }));
+  const months=current.months||[], prev=$('month').value;
+  $('month').innerHTML=option('','全部月份')+months.map(m=>option(m.month,m.month+(m.complete?'':'*'))).join('');
+  $('month').value=months.some(m=>m.month===prev)?prev:'';
+  filter();
+}
+function filter(){
+  const month=$('month').value;
+  $('months').innerHTML=table(['月份','月初权益','月末权益','净收益','收益率','月内回撤','开仓数'],(current.months||[]).map(m=>
+    row([button(m.month,m.month+(m.complete?'':'*')),fmt(m.open),fmt(m.close),cash(m.net),fmt(m.pct,'%',true),dd(m.dd),count(m.entries)],month===m.month)));
+  trades=(current.trades||[]).filter(t=>time(t.entry).startsWith(month)).sort((a,b)=>b.entry-a.entry);
+  $('count').textContent='· '+trades.length+' 笔';
+  $('trade').disabled=!trades.length;
+  $('trade').innerHTML=trades.map((t,i)=>option(i,time(t.entry)+' '+direction(t)+' '+cash(t.net))).join('')||option('','暂无交易');
+  show(0);
+}
+function show(i){
+  const t=trades[i];
+  $('prev').disabled=i<=0;
+  $('next').disabled=i>=trades.length-1;
+  $('trade').value=t?String(i):'';
+  $('view').value='full';
+  $('partZoom').disabled=!ok(t?.partAt);
+  $('events').innerHTML=$('chart').innerHTML='';
+  $('cost').textContent=$('ohlc').textContent=$('twin').textContent='';
+  $('viewport').hidden=$('view').hidden=!series(t).length;
+  bars=[];
+  if(!t){$('explanation').innerHTML='当前筛选范围没有交易。';return}
+  const reason={stop:'初始止损',guard:'收紧止损',floor:'余仓保护',target:'止盈',timeout:'到期',window_end:'窗口结束',liquidation:'强平'};
+  const exit=reason[t.reason.replace(/_gap$/,'')]||'退出';
+  const chosen=$('plan').value==='rolling'?'当月方案「'+esc(data.labels[t.applied])+'」　':'';
+  $('explanation').innerHTML=chosen+'<b>'+direction(t)+' · '+time(t.signal)+' 发出信号</b>　'+esc(t.explanation);
+  $('events').innerHTML=cell('实际开仓',fmt(t.price),time(t.entry))+
+    cell(ok(t.partAt)?(t.fallback?'市价补救 ':'分批止盈 ')+fmt(t.partQ,' ETH',false,3):'分批止盈',ok(t.partAt)?fmt(t.partPrice):'未减仓',ok(t.partAt)?time(t.partAt):'')+
+    cell(exit+'离场',fmt(t.exitPrice),time(t.exit))+cell('本笔净额',cash(t.net),fmt(t.q,' ETH',false,3)+(ok(t.accountPct)?' · 权益 '+fmt(t.accountPct,'%',true):''),color(t.net));
+  if(refLabel){
+    const other=reference.find(v=>v.signal===t.signal&&v.direction===t.direction);
+    $('twin').textContent='同一信号 · '+refLabel+(other?'　开仓 '+fmt(other.price)+'　止损 '+fmt(other.stop)+
+      '　第一目标 '+fmt(other.target)+'　减仓成交 '+fmt(other.partPrice)+'　净额 '+cash(other.net)+(ok(other.accountPct)?'　权益 '+fmt(other.accountPct,'%',true):''):' 未成交。');
+  }
+  $('cost').textContent=(ok(t.trigger)?'原触发 '+fmt(t.trigger)+'　':'')+'初始止损 '+fmt(t.stop)+'　第一目标 '+fmt(t.target)+'　·　手续费 '+fmt(t.fees,' U')+'　滑点 '+fmt(t.slip,' U')+'　资金费净额 '+cash(t.funded);
+  if(series(t).length)draw(i);
+  else $('ohlc').textContent='本笔未附 5 分钟 K 线。';
+}
+const step=300000,L=57,R=912,T=58,B=292;
+function draw(i){
+  const t=trades[i], view=$('view').value, all=series(t);
+  const focus=view==='part'?t.partAt:view==='exit'?t.exit:t.entry;
+  if(!ok(focus))$('view').value='full';
+  bars=view==='full'||!ok(focus)?all:all.filter(k=>k[0]>=focus-36*step&&k[0]<focus+36*step);
+  $('viewport').scrollLeft=0;
+  if(!bars.length){$('chart').innerHTML='';$('ohlc').textContent='没有可显示的 5 分钟行情。';return}
+  const start=bars[0][0],end=bars[bars.length-1][0]+step,width=(R-L)/bars.length;
+  const notes=[['入场',t.price,'#2358a1'],['初始止损',t.stop,'#ae3b34'],['第一目标',t.target,'#027358']];
+  if(ok(t.trigger))notes.push(['原触发',t.trigger,'#976214']);
+  if(t.obstacle&&ok(t.barrier))notes.push(['波段价',t.barrier,'#735387']);
+  const values=[...notes.map(g=>g[1]),t.price,t.stop,t.target,t.trigger,t.exitPrice,t.partPrice,...bars.flatMap(k=>[k[2],k[3]])].filter(ok);
+  const hi=Math.max(...values),lo=Math.min(...values);
+  const x=u=>L+(u-start)/(end-start)*(R-L);
+  const y=p=>T+10+(hi-p)/Math.max(hi-lo,.00001)*(B-T-20);
+  const line=(a,b,c,d,stroke,dash='',sw=1)=>'<line x1="'+a+'" y1="'+b+'" x2="'+c+'" y2="'+d+'" stroke="'+stroke+'" stroke-width="'+sw+'" stroke-dasharray="'+(dash||'none')+'"/>';
+  const label=(a,b,text,fill,align='start')=>'<text x="'+a+'" y="'+b+'" fill="'+fill+'" text-anchor="'+align+'">'+esc(text)+'</text>';
+  let svg='';
+  for(let a=0;a<=4;a++){
+    const p=hi-(hi-lo)*a/4;
+    svg+=line(L,y(p),R,y(p),'#e7edf1')+label(L-6,y(p)+4,fmt(p,'',false,0),'#596f7f','end');
+  }
+  for(let a=0;a<=5;a++){
+    const at=start+(end-start)*a/5;
+    svg+=label(x(at),316,clock(at),'#596f7f','middle');
+  }
+  bars.forEach(([time,o,h,l,c])=>{
+    const mid=x(time+step/2),ink=c>=o?'#10846b':'#ca5147';
+    svg+=line(mid,y(h),mid,y(l),ink,'',Math.min(1,width*.75))+
+      line(mid,y(o),mid,Math.abs(y(o)-y(c))<1?y(o)+1:y(c),ink,'',Math.min(10,width*.77));
+  });
+  // Separate price labels even when the full path dwarfs the initial risk.
+  const guides=notes.map(([name,p,ink])=>({name,p,ink,at:y(p)})).sort((a,b)=>a.at-b.at);
+  let prev=T-20;
+  guides.forEach((g,i)=>{
+    const gy=Math.min(B-8-(guides.length-1-i)*25,Math.max(g.at,prev+25));
+    prev=gy;
+    const trigger=g.name==='原触发';
+    const left=Math.max(L,x(trigger||g.name==='波段价'?t.signal:t.entry));
+    const right=Math.min(R,x(trigger?t.entry:g.name==='入场'?t.exit:t.partAt??t.exit));
+    if(right>left)svg+=line(left,g.at,right,g.at,g.ink,'5 4',1.4);
+    if(trigger&&left>=L&&left<=R&&right>=L)svg+=line(left,g.at-5,left,g.at+5,g.ink,'',2);
+    svg+=line(R,g.at,R+11,gy,g.ink)+label(R+15,gy+4,g.name+' '+fmt(g.p),g.ink);
+  });
+  if(ok(t.partAt)&&t.partAt<end&&t.exit>start){
+    svg+=line(Math.max(L,x(t.partAt)),y(t.price),Math.min(R,x(t.exit)),y(t.price),'#ae3b34','4 3',1.6);
+  }
+  const marks=[[t.entry,t.price,direction(t),'#2358a1'],[t.partAt,t.partPrice,t.fallback?'市价补救':'分批止盈','#087459'],[t.exit,t.exitPrice,'离场','#713b87']];
+  marks.forEach(([u,p,txt,ink],idx)=>{
+    if(!ok(u)||!ok(p)||u<start||u>end)return;
+    const cx=x(u),cy=y(p),top=idx===1?41:17;
+    const tight=x(t.exit)-x(t.entry)<170;
+    const anchor=idx===1?'middle':tight?(idx===0?'end':'start'):(idx===0?'start':'end');
+    const dx=anchor==='start'?6:anchor==='end'?-6:0;
+    svg+=line(cx,top+4,cx,cy,ink,'3 3')+
+      '<circle cx="'+cx+'" cy="'+cy+'" r="4.5" fill="'+ink+'" stroke="white" stroke-width="1.5"/>'+
+      label(cx+dx,top,txt+' '+time(u).slice(-5),ink,anchor);
+  });
+  $('chart').innerHTML=svg+'<line id="cursor" y1="'+T+'" y2="'+B+'" stroke="#24476a" stroke-opacity=".55" stroke-dasharray="2 3" pointer-events="none"/>';
+  inspect(Math.min(bars.length-1,Math.max(0,Math.floor(((focus??t.entry)-start)/step))));
+}
+function inspect(index){
+  if(!bars.length)return;
+  pointer=Math.max(0,Math.min(index,bars.length-1));
+  const [at,o,h,l,c]=bars[pointer];
+  const cx=L+(pointer+.5)*(R-L)/bars.length;
+  $('cursor')?.setAttribute('transform','translate('+cx+' 0)');
+  $('ohlc').textContent=time(at)+'　开 '+fmt(o)+'　高 '+fmt(h)+'　低 '+fmt(l)+'　收 '+fmt(c);
+}
+$('chart').onpointermove=e=>{
+  const box=$('chart').getBoundingClientRect();
+  inspect(Math.floor(((e.clientX-box.left)*1080/box.width-L)/(R-L)*bars.length));
+};
+$('chart').onkeydown=e=>{
+  if(['ArrowLeft','ArrowRight'].includes(e.key)){
+    e.preventDefault();
+    inspect(pointer+(e.key==='ArrowRight'?1:-1));
+  }
+};
+render();
+</script>
+</html>

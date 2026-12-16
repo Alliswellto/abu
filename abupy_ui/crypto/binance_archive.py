@@ -100,7 +100,14 @@ def download_month(cache, symbol, year, month):
         _download(cache, relative)
 
 
-def _rows(cache, relative, columns, hashes):
+def _is_first_kline(row, start):
+    """Require the exact first minute and Binance's 12 numeric fields."""
+    return (start is not None and len(row) == 12 and row[0] == str(start)
+            and row[6] == str(start + MINUTE - 1) and row[8].isascii() and row[8].isdigit()
+            and all(BASE_VOLUME.fullmatch(row[i]) for i in (1, 2, 3, 4, 5, 7, 9, 10, 11)))
+
+
+def _rows(cache, relative, columns, hashes, *, headerless_start=None):
     path = cache / Path(relative).name
     blob = path.read_bytes()
     digest = _digest(path.name, path.with_suffix(".zip.CHECKSUM").read_bytes())
@@ -112,8 +119,11 @@ def _rows(cache, relative, columns, hashes):
         with z.open(member) as raw, io.TextIOWrapper(raw, encoding="utf-8-sig", newline="") as f:
             reader = csv.reader(f, strict=True)
             fields = columns.split(",")
-            if next(reader, None) != fields:
-                raise ValueError(f"{member} 归档列名不匹配。")
+            first = next(reader, [])
+            if first != fields:
+                if columns != KLINES or not _is_first_kline(first, headerless_start):
+                    raise ValueError(f"{member} 归档列名不匹配。")
+                yield first
             for row in reader:
                 if len(row) != len(fields):
                     raise ValueError(f"{member} 归档列数不匹配。")
@@ -153,7 +163,9 @@ def load_month(cache: Path, symbol: str, year: int, month: int, *, flow: bool = 
     start, end = _month(symbol, year, month)
     klines, rates = _files(symbol, year, month)
     hashes, bars, funding, opens = {}, [], [], {}
-    for row in _rows(cache, klines, KLINES, hashes):
+    # Some 2020 and 2021 USD-M minute archives begin with the first bar.
+    legacy_start = start if year in (2020, 2021) else None
+    for row in _rows(cache, klines, KLINES, hashes, headerless_start=legacy_start):
         t = int(row[0])
         if t >= end or t != start + len(bars) * MINUTE or int(row[6]) != t + MINUTE - 1:
             raise ValueError("币安分钟行情缺失、重复或时间边界错误。")

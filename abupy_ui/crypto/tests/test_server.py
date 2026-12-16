@@ -143,6 +143,7 @@ class TerminalTests(unittest.TestCase):
             for path in ("/api/analysis?market=perp&interval=5m", "/api/forward",
                          "/charts.js", "/evaluation.js", "/chart-data.js", "/lab.js", "/reports/2026-12-14.md",
                          "/reports/cost-study.json", "/reports/cost-study.md", "/swing-lab.js",
+                         "/reports/cycle-study.json", "/reports/cycle-study.md", "/reports/cycle-plan.md",
                          "/reports/swing-study.md", "/reports/swing-study.json", "/reports/swing-plan.md"):
                 code, data = self.request("GET", path)
                 self.assertEqual(code, 200)
@@ -172,7 +173,8 @@ class TerminalTests(unittest.TestCase):
             chart.assert_called_once_with("BTC","okx","perp","5m","timing")
             self.assertEqual(status, 200)
             self.assertNotIn("forward", json.loads(data))
-        for asset in ("timing-plan.md", "timing-study.md", "timing-study.json", "validation-study.json",
+        for asset in ("refinement-plan.md", "rotation-plan.md", "confirmation-plan.md",
+                      "timing-plan.md", "timing-study.md", "timing-study.json", "validation-study.json",
                       "flow-plan.md", "flow-study.md", "flow-study.json",
                       "entry-plan.md", "entry-cost-plan.md", "entry-study.json", "entry-study.md",
                       "trend-plan.md", "regime-plan.md"):

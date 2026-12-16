@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ABU · ETH 突破复盘</title>
+<style>
+:root{color-scheme:light;--ink:#122b3a;--muted:#536a79;--blue:#245bb5;--line:#dce6ec;--green:#047861;--red:#ba4239}
+*{box-sizing:border-box}body{margin:0;background:#f3f6f8;color:var(--ink);font:14px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1250px;margin:auto;padding:32px 24px 48px}
+header,.bar,.tools,.switch,.legend{display:flex;gap:10px;align-items:center;flex-wrap:wrap}header,.bar{justify-content:space-between}
+h1,h2,p{margin:0}h1{font-size:28px}h2{font-size:17px}small,.sub{color:var(--muted);font-size:13px}.brand{font-size:12px;letter-spacing:.14em;font-weight:700;color:var(--blue)}
+.switch{border:1px solid var(--line);border-radius:11px;padding:4px;background:#fff;gap:3px}
+button,label{font:inherit;cursor:pointer}button{border:0;padding:7px 13px;border-radius:7px;background:none;color:var(--muted)}
+button[aria-pressed=true]{color:white;background:var(--ink)}button:hover:not([aria-pressed=true]){background:#eff4fa}
+label{display:flex;gap:6px;align-items:center;margin-left:4px}input{width:17px;height:17px;accent-color:var(--blue)}
+.panel,article{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.panel{margin-top:18px}.badge{border-radius:6px;background:#e9f1ff;color:#2156a5;padding:3px 8px;font-weight:600;font-size:12px}
+.legend{margin-top:12px;gap:8px 18px}.legend b{font-weight:600}.row{min-height:30px;margin-top:10px;padding:5px 10px;background:#f4f7fa;border-radius:7px;color:#344c62;font-size:13px}
+#viewport{overflow:auto;overscroll-behavior-inline:contain}svg{display:block;width:100%;min-width:820px;outline-offset:-2px}svg text{font-family:inherit;font-size:13px}#lineup{cursor:crosshair}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
+.value{font-size:24px;line-height:1.3;font-weight:650;margin:7px 0}.value small{font-weight:500}
+#result{margin-top:12px;border:1px solid #d0e1f8;color:#26496a;background:#eff6ff;padding:12px;border-radius:9px}.positive{color:var(--green)}.negative{color:var(--red)}
+footer{padding:14px 2px}.mobile{display:none}
+@media(max-width:760px){main{padding:18px 10px}.panel,article{padding:13px}h1{font-size:24px}.tools{gap:5px}button{padding:6px 9px}.cards{grid-template-columns:1fr;gap:10px}.mobile{display:block}.legend{gap:5px 12px}.value{font-size:22px}}
+</style>
+<main>
+<header>
+<div><div class="brand">ABU　/　ETHUSDT 永续合约</div><h1>突破位与前高前低</h1><p class="sub">先看信号发出前的已收盘行情，再展开成交后的走势。时间为北京时间。</p></div>
+<nav class="switch" aria-label="选择交易" id="trades"></nav>
+</header>
+<section class="panel">
+<div class="bar">
+<div><h2 id="title"></h2><p class="sub" id="stamp"></p></div>
+<div class="tools"><div class="switch" aria-label="观察周期">
+<button id="m5">5 分钟</button><button id="m15">15 分钟</button></div>
+<label><input id="future" type="checkbox" autocomplete="off">显示后续走势</label></div>
+</div>
+<div id="legend" class="legend"></div>
+<div id="ohlc" class="row"></div>
+<div id="viewport"><svg role="img" aria-label="K 线、极值确认点和原交易计划" id="plot" tabindex="0"></svg></div>
+<small class="mobile">横向滑动查看全图和右侧价格。</small>
+<p class="sub">圆点标出极值所在的 K 线，菱形标出确认时刻。极值线从确认后开始。入场参考价与原计划按实际触价时点复原，图中从信号处标示。移动指针、轻触或使用左右键查看单根行情。</p>
+<div hidden id="result"></div>
+</section>
+<div class="cards" id="cards"></div>
+<div id="relation" class="row"></div>
+<footer class="sub">原始风险距离取入场参考价与原止损价之差的绝对值。前方空间朝交易方向计算，防守距离朝相反方向计算。两张卡片中的倍数按原始风险距离换算，只比较毛价差，未扣手续费、滑点和资金费。策略使用极值时还会按方向留一个最小报价档。切换周期只改变观察视角，原交易计划保持不变。</footer>
+</main>
+<script>
+const examples=__EXAMPLES__;
+const el=id=>document.getElementById(id), price=n=>Number(n).toFixed(2);
+const stamp=t=>new Date(t+28800000).toISOString().slice(5,16).replace('T',' ');
+const signed=n=>(n>0?'+':'')+price(n);
+const colors={support:'#08755a',resistance:'#985603',entry:'#235ab0',stop:'#bf3740',target:'#6744ab'};
+let selected=Math.max(0,examples.findIndex(e=>e.direction==='long')), frame='15';
+const buttons=examples.map((e,i)=>{
+  const btn=document.createElement('button');
+  btn.textContent=stamp(e.entry).slice(0,5).replace('-',' 月 ')+' 日 · '+(e.direction==='long'?'做多':'做空');
+  btn.onclick=()=>{selected=i;el('future').checked=false;render()};
+  el('trades').appendChild(btn);
+  return btn;
+});
+el('future').checked=false;
+el('future').onchange=render;
+for(const key of ['5','15'])el('m'+key).onclick=()=>{frame=key;render()};
+function render(){
+  const t=examples[selected], show=el('future').checked,long=t.direction==='long';
+  const f=t.frames[frame], step=Number(frame)*60000;
+  const bars=f.bars.filter(b=>show||b[0]+step<=t.signal);
+  const first=bars[0][0], last=bars[bars.length-1][0]+step;
+  const risk=Math.abs(t.reference-t.stop);
+  buttons.forEach((btn,i)=>btn.setAttribute('aria-pressed',i===selected));
+  for(const key of ['5','15'])el('m'+key).setAttribute('aria-pressed',frame===key);
+  el('title').textContent=t.symbol+'　'+(long?'做多':'做空')+' · '+frame+' 分钟';
+  el('stamp').textContent='信号 '+stamp(t.signal)+'　已显示 '+bars.length+' 根 K 线';
+  const levels=[
+    {name:'入场参考',p:t.reference,color:colors.entry},
+    {name:'原止损',p:t.stop,color:colors.stop},
+    {name:'第一目标',p:t.target,color:colors.target}
+  ];
+  el('legend').innerHTML='<span class="badge">'+(show?'含事后行情':'仅信号时已收盘')+'</span>'+levels.map(a=>'<b style="color:'+a.color+'">'+a.name+' '+price(a.p)+'</b>').join('');
+  let cards='';
+  for(const k of (long?['resistance','support']:['support','resistance'])){
+    const pivot=f[k],ahead=long===(k==='resistance'), label=k==='support'?'前低':'前高';
+    cards+='<article><h2 style="color:'+colors[k]+'">'+(ahead?'前方空间':'防守距离')+' · '+label+'</h2>';
+    if(!pivot||pivot.confirmed>t.signal){cards+='<p class="sub">信号时没有已确认的对应极值。</p></article>';continue}
+    const dist=(k==='resistance'?1:-1)*(pivot.price-t.reference);
+    levels.push({name:label,color:colors[k],p:pivot.price,pivot});
+    cards+='<div class="value">'+price(pivot.price)+' <small>USDT</small></div><p>';
+    if(dist>0){
+      cards+='距入场参考价 '+price(dist)+' USDT'+(risk>0?'，约为原始风险距离的 <b>'+price(dist/risk)+' 倍</b>':'');
+    }else{
+      cards+=dist===0?'与入场参考价相同':'参考价已越过该极值，不能作为'+(ahead?'前方空间':'防守距离')+'计算';
+    }
+    cards+='。</p><p class="sub">极值开盘 '+stamp(pivot.time)+(pivot.time<first?'（图左界外）':'')+'　确认 '+stamp(pivot.confirmed)+(pivot.confirmed<first?'（图左界外）':'')+'</p></article>';
+  }
+  el('cards').innerHTML=cards;
+  const pivotLines=levels.filter(a=>a.pivot);
+  const room=pivotLines.length===2?(pivotLines[0].p-t.reference)*(long?1:-1):0;
+  const defense=pivotLines.length===2?(t.reference-pivotLines[1].p)*(long?1:-1):0;
+  el('relation').textContent=room>0&&defense>0?
+     '前方空间 ÷ 防守距离　'+price(room)+' ÷ '+price(defense)+' = '+price(room/defense)+' 倍　·　仅按极值毛距离诊断':
+     '缺少位于参考价两侧的有效极值，无法比较前方空间与防守距离。';
+  el('result').hidden=!show;
+  el('result').innerHTML=show?'<b>事后成交</b>　'+stamp(t.entry)+' 开仓 '+price(t.price)+'　'+stamp(t.exit)+' 平仓 '+price(t.exitPrice)+'　<b class="'+(t.net>=0?'positive':'negative')+'">净额 '+signed(t.net)+' U · 账户 '+signed(t.accountPct)+'%</b>':'';
+  const svg=el('plot'), W=1160,H=470, top=48,bot=411, L=82,R=957;
+  const end=show?Math.max(last,t.exit):Math.max(last,t.signal)+11*step;
+  const X=v=>L+(R-L)*(v-first)/(end-first),cut=X(t.signal);
+  const low=Math.min(...bars.map(b=>b[3]),...levels.map(a=>a.p)),high=Math.max(...bars.map(b=>b[2]),...levels.map(a=>a.p));
+  const pad=Math.max(.01,(high-low)*.06),Y=v=>top+(bot-top)*(high+pad-v)/(high-low+2*pad);
+  const line=(x1,y1,x2,y2,c,w=1,d='')=>'<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="'+c+'" stroke-width="'+w+'" stroke-dasharray="'+d+'"/>';
+  const text=(x,y,a,c='#526575',anchor='start')=>'<text x="'+x+'" y="'+y+'" fill="'+c+'" text-anchor="'+anchor+'">'+a+'</text>';
+  let g='<rect x="'+cut+'" y="'+top+'" width="'+Math.max(0,R-cut)+'" height="'+(bot-top)+'" fill="'+(show?'#f1f6fb':'#f7f9fb')+'"/>';
+  for(let i=0;i<=5;i++){
+    const y=top+(bot-top)*i/5;
+    g+=line(L,y,R,y,'#dee7ef');
+    g+=text(L-10,y+4,price(high+pad-(high-low+2*pad)*i/5),'#607685','end');
+  }
+  const spacing=X(first+step)-L,bw=Math.max(.75,spacing*.63);
+  for(const [time,o,h,l,c] of bars){
+    const x=X(time+step/2),color=c>=o?'#06816d':'#cb5448';
+    g+=line(x,Y(h),x,Y(l),color,Math.min(1.4,bw));
+    g+='<rect x="'+(x-bw/2)+'" y="'+Math.min(Y(o),Y(c))+'" width="'+bw+'" height="'+Math.max(1,Math.abs(Y(o)-Y(c)))+'" fill="'+color+'"/>';
+  }
+  g+=line(cut,top,cut,bot,'#36577c',1.3,'5 4')+text(Math.max(cut-6,L+140),33,'信号 '+stamp(t.signal),'#224973','end');
+  if(show){
+    const crowded=X(t.exit)-X(t.entry)<175;
+    if(crowded)g+=text(Math.max(L+120,Math.min(R-120,(X(t.exit)+X(t.entry))/2)),14,
+      '入场 '+stamp(t.entry).slice(6)+'　平仓 '+stamp(t.exit).slice(6),'#36577c','middle');
+    for(const [when,label,col] of [[t.entry,'入场',colors.entry],[t.exit,'平仓','#465d70']]){
+      const x=X(when);
+      g+=line(x,top,x,bot,col,1,'2 4');
+      if(!crowded)g+=text(x,14,label+' '+stamp(when).slice(6),col,when===t.exit?'end':'start');
+    }
+  }else g+=text((cut+R)/2,31,'计划价位','#5d7486','middle');
+  const labels=levels.map(v=>({...v,y:Y(v.p)})).sort((a,b)=>a.y-b.y);
+  let pos=top-29;
+  for(const a of labels){pos=a.ly=Math.max(pos+29,a.y)}
+  pos=bot+29;
+  for(const a of [...labels].reverse()){pos=a.ly=Math.min(pos-29,a.ly)}
+  for(const a of labels){
+    const start=a.pivot?Math.max(L,X(a.pivot.confirmed)):cut;
+    g+=line(start,a.y,R,a.y,a.color,1.6,a.pivot?'6 3':'3 3');
+    if(a.pivot){
+      if(a.pivot.time>=first)g+='<circle cx="'+X(a.pivot.time+step/2)+'" cy="'+a.y+'" r="4.3" fill="white" stroke="'+a.color+'" stroke-width="2"/>';
+      if(a.pivot.confirmed>=first)g+='<rect x="-4" y="-4" width="8" height="8" transform="translate('+start+' '+a.y+') rotate(45)" fill="'+a.color+'"/>';
+    }
+    g+=line(R,a.y,R+18,a.ly,a.color)+ '<rect x="'+(R+18)+'" y="'+(a.ly-12)+'" width="181" height="24" rx="5" fill="white" stroke="'+a.color+'"/>';
+    g+=text(R+26,a.ly+5,a.name,a.color)+text(W-13,a.ly+5,price(a.p),a.color,'end');
+  }
+  for(let i=0;i<6;i++){
+    const t0=bars[Math.round((bars.length-1)*i/5)][0];
+    g+=text(X(t0),437,stamp(t0),'#617588',i===0?'start':i===5?'end':'middle');
+  }
+  g+='<line id="cursor" y1="'+top+'" y2="'+bot+'" stroke="#172f40" opacity=".48" stroke-dasharray="4 3"/>';
+  g+='<rect id="lineup" x="'+L+'" y="'+top+'" width="'+(X(last)-L)+'" height="'+(bot-top)+'" fill="transparent"/>';
+  svg.setAttribute('viewBox','0 0 '+W+' '+H);
+  svg.innerHTML=g;
+  let at=bars.length-1;
+  function inspect(i){
+    at=Math.max(0,Math.min(bars.length-1,i));
+    const [time,o,h,l,c]=bars[at];
+    const x=X(time+step/2);
+    el('cursor').setAttribute('x1',x);el('cursor').setAttribute('x2',x);
+    el('ohlc').textContent=stamp(time)+'　开 '+price(o)+'　高 '+price(h)+'　低 '+price(l)+'　收 '+price(c)+'　'+signed((c/o-1)*100)+'%';
+  }
+  function read(ev){
+    const rect=svg.getBoundingClientRect();
+    inspect(Math.floor(((ev.clientX-rect.left)*W/rect.width-L)/spacing));
+  }
+  el('lineup').onpointermove=read;el('lineup').onpointerdown=read;
+  svg.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();inspect(at+(e.key==='ArrowLeft'?-1:1))}};
+  inspect(at);
+  el('viewport').scrollLeft=show?0:el('viewport').scrollWidth;
+}
+render();
+</script>
+</html>
