@@ -73,8 +73,8 @@ def _minutes(rows, start, end):
     return result
 
 
-def _fill_price(raw, buying, tick):
-    slipped = raw * (1 + SLIP_RATE if buying else 1 - SLIP_RATE)
+def _fill_price(raw, buying, tick, *, slip_rate=SLIP_RATE):
+    slipped = raw * (1 + slip_rate if buying else 1 - slip_rate)
     rounding = ROUND_CEILING if buying else ROUND_FLOOR
     fill = (slipped / tick).to_integral_value(rounding=rounding) * tick
     if fill <= 0:
@@ -120,17 +120,19 @@ def _enter(symbol, spec, event, opening, equity, *, swing=False, risk_fraction=N
                        cap=cap, fee_rate=fee_rate)
 
 
-def _size_entry(symbol, spec, plan, equity, *, swing=False, risk_fraction=None, cap=None, fee_rate=FEE_RATE):
+def _size_entry(symbol, spec, plan, equity, *, swing=False, risk_fraction=None, cap=None,
+                fee_rate=FEE_RATE, slip_rate=SLIP_RATE):
     """Price and size an opening, including the 1x capital and contract lot constraints."""
     raw = Decimal(str(plan["entryReference"]))
     buying = plan["direction"] == "long"
-    fill = _fill_price(raw, buying, spec["tickSz"])
+    fill = _fill_price(raw, buying, spec["tickSz"], slip_rate=slip_rate)
     quantity_step = spec["lotSz"] * spec["unit"]
     cost_per_lot = quantity_step * fill * (1 + fee_rate)
     budget = equity if cap is None else equity * cap
     lots = (budget / cost_per_lot).to_integral_value(rounding=ROUND_FLOOR)
     if swing or risk_fraction is not None:
-        stop_fill = _fill_price(Decimal(str(plan["stopPrice"])), not buying, spec["tickSz"])
+        stop_fill = _fill_price(Decimal(str(plan["stopPrice"])), not buying, spec["tickSz"],
+                                slip_rate=slip_rate)
         unit_loss = abs(fill - stop_fill) + (fill + stop_fill) * fee_rate
         if risk_fraction is not None:
             risk_lots = (equity * risk_fraction) // (quantity_step * unit_loss)

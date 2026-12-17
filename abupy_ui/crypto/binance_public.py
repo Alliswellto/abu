@@ -7,6 +7,7 @@ optional getter takes ``(path, params)`` and returns decoded JSON for offline us
 import json
 import math
 import re
+import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -30,6 +31,16 @@ SYMBOLS = ("BTC", "ETH")
 PUBLIC_PATHS = frozenset(("/fapi/v1/time", "/fapi/v1/exchangeInfo", "/fapi/v1/klines",
                           "/fapi/v1/ticker/bookTicker", "/fapi/v1/premiumIndex",
                           "/fapi/v1/fundingRate"))
+
+
+def elapsed_seconds():
+    """Use a suspend-aware monotonic clock for quote ages and exchange cooldowns."""
+    # On macOS time.monotonic() uses mach_absolute_time, which stops in sleep.
+    clock = 'CLOCK_MONOTONIC' if sys.platform == 'darwin' else 'CLOCK_BOOTTIME'
+    clock_id = getattr(time, clock, None)
+    if clock_id is None:
+        return time.monotonic()
+    return time.clock_gettime(clock_id)
 
 
 def _positive(value):
@@ -104,7 +115,7 @@ class BinancePublicFeed:
         self._specs_at = 0
         # Hold across a request and its error handling. Other threads cannot send
         # another endpoint after a 418/429 response has established a cooldown.
-        self._network_lock = threading.Lock()
+        self._network_lock = threading.RLock()
         self.cooldown_path = Path(cooldown_path) if cooldown_path is not None else None
         self._limit_until = self._limit_monotonic = 0
         self._limit_code = self._limit_strikes = 0
@@ -116,7 +127,7 @@ class BinancePublicFeed:
                 raise ValueError('币安限流状态文件无效。')
             self._limit_until, self._limit_code = deadline, code
             self._limit_strikes = max(0, min(int(saved.get('strikes', 0)), 10))
-            self._limit_monotonic = time.monotonic()+max(0, deadline/1000-time.time())
+            self._limit_monotonic = elapsed_seconds()+max(0, deadline/1000-time.time())
 
     def _persist_limit(self):
         if self.cooldown_path is not None:
@@ -126,7 +137,7 @@ class BinancePublicFeed:
             tmp.replace(self.cooldown_path)
 
     def _check_limit(self):
-        if self._limit_until and time.monotonic() < self._limit_monotonic:
+        if self._limit_until and elapsed_seconds() < self._limit_monotonic:
             raise BinanceRateLimitError(self._limit_until, self._limit_code)
 
     def _rate_limited(self, code, headers, payload):
@@ -135,7 +146,7 @@ class BinancePublicFeed:
         explicit = _retry_deadline(headers, payload, now)
         delay = 3600000 if code == 418 else min(3600000, 60000*2**(self._limit_strikes-1))
         self._limit_until = max(self._limit_until, explicit or now+delay)
-        self._limit_monotonic = time.monotonic()+max(0, (self._limit_until-now)/1000)
+        self._limit_monotonic = elapsed_seconds()+max(0, (self._limit_until-now)/1000)
         self._limit_code = code
         self._persist_limit()
         raise BinanceRateLimitError(self._limit_until, code) from None
@@ -225,7 +236,7 @@ class BinancePublicFeed:
         additions = {}
         while cursor < end:
             rows = self._get("/fapi/v1/klines", dict(symbol=symbol+"USDT", interval="1m",
-                            startTime=cursor, endTime=end-1, limit=1500))
+                            startTime=cursor, endTime=end-1, limit=min(1500, (end-cursor)//MINUTE)))
             if not isinstance(rows, list) or not rows:
                 raise ValueError(f"{symbol} 的币安分钟行情缺失。")
             expected = cursor
@@ -274,12 +285,11 @@ class BinancePublicFeed:
                     ts=min(book_time, mark_time), bookTs=book_time, markTs=mark_time)
 
     def quote_snapshot(self):
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            futures = {s: pool.submit(self._quote, s) for s in SYMBOLS}
-            received = {s: result.result() for s, result in futures.items()}
-        # Read the observation clock after every quote response has arrived.
-        # Otherwise a fresh exchange quote can appear newer than the sample.
-        now = self._now()
+        # _get already serializes requests. Keep funding and history queries
+        # outside the entire batch so they cannot age its first book quote.
+        with self._network_lock:
+            received = {s:self._quote(s) for s in SYMBOLS}
+            now = self._now()
         for quote in received.values():
             if any(not 0 <= now-quote[key] <= 15000 for key in ("bookTs", "markTs")):
                 raise ValueError("币安公开报价过期或来自未来。")

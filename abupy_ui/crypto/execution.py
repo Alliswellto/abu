@@ -18,6 +18,18 @@ CASES = dict(base="正常", fee="加费", late="参考滞后", nextOpen="成交�
              joint="加费和参考滞后", allShock="三项叠加")
 
 
+@dataclass(frozen=True)
+class Costs:
+    """Per-side execution assumptions for a single offline replay."""
+    fee: D
+    slip: D
+
+    def __post_init__(self):
+        if any(not isinstance(v, D) or not v.is_finite() or not ZERO <= v < 1
+               for v in (self.fee, self.slip)):
+            raise ValueError("单边手续费和滑点应为 0 到 1 之间的有限小数，不含 1。")
+
+
 class MissingMark(ValueError):
     """The archived minute is insufficient to rule out a forced exit."""
 
@@ -135,7 +147,7 @@ def _entry(coin, event, hit, rule, delayed, end):
 
 
 def _position(coin, symbol, event, stamp, ref, equity, fee, risk, management=DEFAULT, *,
-              signal_edge=None, levels=None, notional_cap=None):
+              signal_edge=None, levels=None, notional_cap=None, slip_rate=engine.SLIP_RATE):
     # Charge fees against wallet cash, leaving a 1% notional funding buffer.
     limit = equity * D("2.5") if management.reinvest else D(1750)
     budget = min(limit, equity / (D(".11") + fee))
@@ -168,7 +180,7 @@ def _position(coin, symbol, event, stamp, ref, equity, fee, risk, management=DEF
     cash = budget * (1 + fee)
     fraction = equity * risk / cash if risk is not None else None
     pos, _ = engine._size_entry(symbol, coin.spec, plan, cash, risk_fraction=fraction,
-                                swing=True, fee_rate=fee)
+                                swing=True, fee_rate=fee, slip_rate=slip_rate)
     if pos:
         tick = coin.spec["tickSz"]
         pos["distance"] = distance
@@ -289,7 +301,7 @@ def _cut_quantity(quantity, step, quarters):
 
 
 def _trade(market, symbol, event, hit, start, price, equity, peak, fee, protection, hold, risk,
-           management=DEFAULT, trace=None, *, levels=None, notional_cap=None):
+           management=DEFAULT, trace=None, *, levels=None, notional_cap=None, slip_rate=engine.SLIP_RATE):
     coin = market.coins[symbol]
     edge = None
     if management.stop_mode == "signal":
@@ -297,7 +309,7 @@ def _trade(market, symbol, event, hit, start, price, equity, peak, fee, protecti
         edge = (coin.bars[2, end-5:end].min() if event["direction"] == "long"
                 else coin.bars[1, end-5:end].max())
     pos = _position(coin, symbol, event, market.stamp(start), price, equity, fee, risk, management,
-                    signal_edge=edge, levels=levels, notional_cap=notional_cap)
+                    signal_edge=edge, levels=levels, notional_cap=notional_cap, slip_rate=slip_rate)
     if not pos:
         return None
     side = engine.SIGNS[pos["direction"]]
@@ -316,11 +328,11 @@ def _trade(market, symbol, event, hit, start, price, equity, peak, fee, protecti
         if management.take_profit == "market":
             best = max if side > 0 else min
             trigger = D(str(best(pos["target"], float(coin.bars[0, part]))))
-            split_price = engine._fill_price(trigger, side < 0, tick)
+            split_price = engine._fill_price(trigger, side < 0, tick, slip_rate=slip_rate)
         elif side * (favorable - through) < 0:
             fallback = True
             trigger = D(str(coin.bars[3, part]))
-            split_price = engine._fill_price(trigger, side < 0, tick)
+            split_price = engine._fill_price(trigger, side < 0, tick, slip_rate=slip_rate)
         else:
             # No maker discount or favorable gap improvement in this model.
             trigger = split_price = D(str(pos["target"]))
@@ -330,7 +342,7 @@ def _trade(market, symbol, event, hit, start, price, equity, peak, fee, protecti
     if reason == "liquidation":
         final, final_fee = entry * (1 - side * D(".1")), ZERO
     else:
-        final = engine._fill_price(D(str(ref)), side < 0, tick)
+        final = engine._fill_price(D(str(ref)), side < 0, tick, slip_rate=slip_rate)
         final_fee = (q - cut) * final * fee
         slip += side * (D(str(ref)) - final) * (q - cut)
 
@@ -390,7 +402,7 @@ def weak_market(market, stamp):
 
 def replay(market, orders, rule, case, *, eth_first=False, allow_shorts=False, risk=None,
            hold=HOLD, cooldown=COOLDOWN, management=DEFAULT, by_side=None, trace=None, on_touch=None,
-           after_loss_risk=None, entry_levels=None, order_policy=None, entry_model=None):
+           after_loss_risk=None, entry_levels=None, order_policy=None, entry_model=None, costs=None):
     """Default to the original long-only study. Short breakouts use touch or floor exits."""
     by_side = {} if by_side is None else by_side
     for (symbol, side), (minutes, settings) in by_side.items():
@@ -409,6 +421,11 @@ def replay(market, orders, rule, case, *, eth_first=False, allow_shorts=False, r
     if (rule not in RULES and rule not in EXPLORATORY) or case not in CASES:
         raise ValueError("未知的交易规则或成交条件。")
     fee = D(".0015") if case in ("fee", "joint", "allShock") else engine.FEE_RATE
+    if costs is not None:
+        if not isinstance(costs, Costs) or case != "base":
+            raise ValueError("自定义成本仅用于正常情景，不能覆盖压力测试。")
+        fee = costs.fee
+    slip = costs.slip if costs is not None else engine.SLIP_RATE
     delayed = case in ("nextOpen", "allShock")
     trail = rule in ("trail", "strongTrail", "retestTrail")
     ready = dict.fromkeys(orders, market.start)
@@ -454,7 +471,7 @@ def replay(market, orders, rule, case, *, eth_first=False, allow_shorts=False, r
         if after_loss_risk is not None and trades and trades[-1]["net"] < 0:
             budget = min(budget, after_loss_risk) if budget is not None else after_loss_risk
         result = _trade(market, symbol, event, hit, i, ref, equity, peak, fee, protection,
-                        duration, budget, settings, trace, levels=levels)
+                        duration, budget, settings, trace, levels=levels, slip_rate=slip)
         if not result:
             continue
         t, peak, free = result

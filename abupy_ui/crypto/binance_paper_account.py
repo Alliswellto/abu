@@ -189,6 +189,12 @@ class BinancePaperAccount:
                     pos['pnl'] = pos['netPnl']
                     pos['funding'] = pos['fundingCash']
 
+    @staticmethod
+    def _settings(symbol, event):
+        hours = 72 if (symbol, event['direction']) == ('ETH', 'short') else (
+            48 if event['decision']['action'] == 'extend' else 24)
+        return hours, ex.Management(reinvest=True)
+
     def _open(self, state, key, event, quote):
         symbol, side = event['symbol'], event['direction']
         if symbol not in TRADE_SYMBOLS:
@@ -196,15 +202,16 @@ class BinancePaperAccount:
         ref = quote['ask' if side == 'long' else 'bid']
         risk = event['decision'].get('risk')
         risk = _number(risk) if risk is not None else None
+        hours, settings = self._settings(symbol, event)
         pos = ex._position(SimpleNamespace(spec=self.specs[symbol]), symbol, event, quote['ts'],
-                           ref, state['wallet'], FEE, risk, ex.Management(reinvest=True))
+                           ref, state['wallet'], FEE, risk, settings)
         if not pos:
             return
         # Execution._position's unusedCash represents an artificial sizing budget,
         # so it must not be used as wallet cash in a leveraged account.
         pos.pop('unusedCash', None)
-        hours = 72 if (symbol, side) == ('ETH', 'short') else (
-            48 if event['decision']['action'] == 'extend' else 24)
+        if settings.quarters != 2:
+            pos['cutQuarters'] = settings.quarters
         pos.update(initialQuantity=pos['quantity'], signalTime=event['time'],
                    signal=event, initialEquity=state['wallet'],
                    initialEntryFee=pos['entryFee'], reductions=[],
@@ -225,7 +232,7 @@ class BinancePaperAccount:
     def _reduce(self, state, pos, quote):
         symbol = pos['symbol']
         spec = self.specs[symbol]
-        cut = ex._cut_quantity(pos['initialQuantity'], spec['lotSz']*spec['unit'], 2)
+        cut = ex._cut_quantity(pos['initialQuantity'], spec['lotSz']*spec['unit'], pos.get('cutQuarters', 2))
         if cut <= 0:
             # Match the replay: the stop changes only after an actual reduction.
             return
@@ -242,7 +249,7 @@ class BinancePaperAccount:
         pos.update(stopPrice=float(pos['entryPrice']), protectedAt=quote['ts'])
         state['wallet'] += pnl-fee
         state['fees'] += fee
-        state['fills'].append(dict(id=pos['entryId']+':half', symbol=symbol,
+        state['fills'].append(dict(id=pos['entryId']+(':quarter' if pos.get('cutQuarters') == 1 else ':half'), symbol=symbol,
                                    direction=pos['direction'], action='reduce', ts=quote['ts'],
                                    bookTs=quote['bookTs'], markTs=quote['markTs'],
                                    quantity=cut, price=price, fee=fee, reason='target'))

@@ -1,4 +1,4 @@
-"""Continuous Binance public-market paper trial of frozen round-12 noG rules.
+"""Continuous public-market paper trials of frozen round-12 noG and ETH rules.
 
 No API keys, signed requests or exchange orders. Executions use observed quotes;
 closed historical candles warm indicators only and never create past fills.
@@ -20,6 +20,8 @@ import numpy as np
 
 from . import ensemble_study as ens, execution as ex, opportunity_study
 from .entry_points import inputs
+from .binance_public import elapsed_seconds
+from . import eth_carry, eth_forward
 from .timing import FIVE, MINUTE
 
 LOG = logging.getLogger(__name__)
@@ -77,7 +79,7 @@ class EnsembleSignals:
         for s, events in book.items():
             for e in events:
                 e["decision"] = ens.decide(s, e, POLICY)
-        return book, runtime
+        return book, runtime, market, data["ETH"]
 
 
 class Runner:
@@ -101,9 +103,10 @@ class Runner:
             specs = self.packet["specs"]
             specs_path.write_text(json.dumps(specs, default=str))
         started = int(time.time() * 1000)
-        self.server_clock = (started, time.monotonic())
+        self.server_clock = (started, elapsed_seconds())
         self.clock_ready = False
         self.account = BinancePaperAccount(directory / "account.sqlite3", started, specs)
+        self.eth = eth_forward.EthTrial(directory / "eth-v1", started, specs)
         self.session_start = started
         self.plans = []
         self.funding = {s: [] for s in ("BTC", "ETH")}
@@ -120,17 +123,28 @@ class Runner:
     def exchange_now(self):
         with self.lock:
             stamp, observed = self.server_clock
-        return stamp + int((time.monotonic() - observed) * 1000)
+        return stamp + int((elapsed_seconds() - observed) * 1000)
 
     def snapshot(self):
         with self.lock:
             return dict(self.last_result, **self.info)
 
+    def eth_snapshot(self):
+        with self.lock:
+            shared = {k:self.info[k] for k in ("marketStatus","fundingStatus","quotes","samplingSeconds",
+                      "lastMarketAt","apiRetryAt","limitation") if k in self.info}
+        return dict(self.eth.snapshot(), venue="Binance", **shared)
+
     def save(self):
-        raw = json.dumps(self.snapshot(), ensure_ascii=False, allow_nan=False, indent=2)
-        tmp = self.directory / "status.json.tmp"
-        tmp.write_text(raw, encoding="utf-8")
-        tmp.replace(self.directory / "status.json")
+        for directory, snapshot in ((self.directory, self.snapshot),
+                                    (self.directory / "eth-v1", self.eth_snapshot)):
+            try:
+                raw = json.dumps(snapshot(),ensure_ascii=False,allow_nan=False,indent=2)
+                tmp = directory / "status.json.tmp"
+                tmp.write_text(raw,encoding="utf-8")
+                tmp.replace(directory / "status.json")
+            except (OSError, ValueError, TypeError):
+                LOG.exception("Cannot save dashboard snapshot in %s", directory)
 
     def signal_worker(self):
         last = None
@@ -140,7 +154,7 @@ class Runner:
                 if packet is None or last is not None:
                     packet = self.feed.history()
                 if packet["end"] != last:
-                    book, runtime = self.signals.generate(packet)
+                    book, runtime, market, eth_data = self.signals.generate(packet)
                     # Calibrated exchange clock at completion, rather than request time,
                     # prevents accepting a plan that expired during calculation.
                     now = self.exchange_now()
@@ -153,12 +167,28 @@ class Runner:
                                          else f"已观察 {len(plans)} 个候选 · 等待后续报价", factorRuntime=runtime)
                     last = packet["end"]
                     LOG.info("Signal boundary %s, eligible candidates %s", last, len(plans))
+                    try:
+                        v, _, slow = eth_data
+                        events, extra = eth_forward.latest(market, v, slow[[1,2]], last)
+                        with self.lock:
+                            funding = self.funding
+                        try:
+                            carry, status = eth_carry.latest(market.origin,v,slow[[1,2]],last,funding)
+                        except Exception:
+                            LOG.exception("ETH funding screen unavailable")
+                            carry, status = None, "费差检查异常，本轮仅运行原策略"
+                        self.eth.check(last,events,extra,carry=carry,carry_status=status)
+                        LOG.info("ETH comparison %s, core %s, recovery %s",last,len(events),len(extra))
+                    except Exception as error:
+                        self.eth.pause(f"信号检查暂停：{error}")
+                        LOG.exception("ETH signal comparison failed")
                 self.stop.wait(max(2, (FIVE - self.exchange_now() % FIVE) / 1000 + 2))
             except Exception as error:
                 if hasattr(error, "retry_at_ms"):
                     LOG.warning("Signal requests cooling down: %s", error)
                 else:
                     LOG.exception("Signal update failed")
+                self.eth.pause(f"信号检查暂停：{error}")
                 with self.lock:
                     self.plans = []
                     self.info.update(signalStatus=f"信号更新暂停：{error}")
@@ -169,8 +199,12 @@ class Runner:
             try:
                 # Re-query the account's full forward lifetime so a published
                 # settlement arriving late is applied exactly once by the ledger.
-                since = self.account.snapshot()["startedAt"]
+                since = min(self.account.snapshot()["startedAt"],
+                            *(a["startedAt"] for a in self.eth.snapshot()["accounts"].values()))
                 until = self.exchange_now()
+                # Warm up two completed settlement intervals for the spread
+                # screen. Ledger payments still require an actual open position.
+                since = min(since, until - 2*eth_carry.PERIOD - FIVE)
                 rows = self.feed.funding_since(since, until)
                 with self.lock:
                     self.funding = rows
@@ -190,11 +224,15 @@ class Runner:
             try:
                 packet = self.feed.quote_snapshot()
                 with self.lock:
-                    self.server_clock = (packet["now"], time.monotonic())
+                    self.server_clock = (packet["now"], elapsed_seconds())
                     self.clock_ready = True
                     plans = list(self.plans)
                     funding = dict(self.funding)
                 result = self.account.observe(packet["quotes"], plans, funding, packet["now"])
+                try:
+                    self.eth.observe(packet["quotes"],funding,packet["now"],self.account.specs)
+                except Exception:
+                    LOG.exception("ETH comparison accounting failed")
                 with self.lock:
                     self.last_result = result
                     self.info.pop("apiRetryAt", None)
@@ -219,9 +257,18 @@ class Runner:
 
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self):
-                if self.path == "/api/status":
-                    payload = json.dumps(runner.snapshot(), ensure_ascii=False, allow_nan=False).encode()
+                if self.path == "/eth":
+                    self.send_response(302)
+                    self.send_header("Location","/eth/")
+                    self.end_headers()
+                    return
+                if self.path in ("/api/status","/eth/api/status"):
+                    snapshot = runner.eth_snapshot() if self.path.startswith("/eth/") else runner.snapshot()
+                    payload = json.dumps(snapshot, ensure_ascii=False, allow_nan=False).encode()
                     kind = "application/json; charset=utf-8"
+                elif self.path in ("/eth/", "/eth/index.html"):
+                    payload = Path(__file__).with_name("eth-forward.html").read_bytes()
+                    kind = "text/html; charset=utf-8"
                 elif self.path in ("/", "/index.html"):
                     payload = Path(__file__).with_name("binance-forward.html").read_bytes()
                     kind = "text/html; charset=utf-8"

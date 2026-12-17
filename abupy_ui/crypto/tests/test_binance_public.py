@@ -76,6 +76,9 @@ class BinancePublicTest(unittest.TestCase):
         second = feed.history()
         after = sum(path == "/fapi/v1/klines" for path, _ in api.calls)
         self.assertEqual(after-before, 2)
+        limits = [params["limit"] for path, params in api.calls if path == "/fapi/v1/klines"]
+        self.assertEqual(limits[-2:], [5, 5])
+        self.assertEqual(max(limits), 1500)
         self.assertEqual(second["end"], first["end"]+5*MINUTE)
 
     def test_a_missing_minute_is_refused(self):
@@ -83,6 +86,25 @@ class BinancePublicTest(unittest.TestCase):
         api.drop = (api.now // (5*MINUTE)) * (5*MINUTE) - MINUTE
         with self.assertRaisesRegex(ValueError, "分钟|缺|连续"):
             public.BinancePublicFeed(getter=api).history()
+
+    def test_settlement_and_history_cannot_interrupt_an_inflight_quote_batch(self):
+        feed = public.BinancePublicFeed(getter=FakeAPI())
+        original = feed._now
+
+        def can_send():
+            if feed._network_lock.acquire(blocking=False):
+                feed._network_lock.release()
+                return True
+            return False
+
+        def clock():
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                self.assertFalse(pool.submit(can_send).result())
+            return original()
+
+        with patch.object(feed, "_now", side_effect=clock):
+            feed.quote_snapshot()
+        self.assertTrue(can_send())
 
     def test_quote_uses_bid_ask_mid_and_real_mark(self):
         snapshot = public.BinancePublicFeed(getter=FakeAPI()).quote_snapshot()
@@ -206,19 +228,41 @@ class BinanceBackoffTests(unittest.TestCase):
                 list(pool.map(worker, ['/fapi/v1/time', '/fapi/v1/fundingRate', '/fapi/v1/klines']))
         self.assertEqual(len(calls), 1)
 
+    def test_sleep_counts_towards_ban_but_a_wall_clock_jump_does_not(self):
+        for os_name, clock in [('darwin', 6), ('linux', 7)]:
+            with self.subTest(os_name=os_name), patch('sys.platform', os_name), \
+                    patch.object(public.time, 'CLOCK_MONOTONIC', 6, create=True), \
+                    patch.object(public.time, 'CLOCK_BOOTTIME', 7, create=True), \
+                    patch.object(public.time, 'clock_gettime', create=True,
+                                 side_effect=lambda which: elapsed if which == clock else 10), \
+                    patch.object(public.time, 'monotonic', return_value=10), \
+                    patch.object(public.time, 'time', return_value=NOW/1000) as wall:
+                getter = unittest.mock.Mock(side_effect=[self.error(418, {}, '120'), {'serverTime': NOW+121000}])
+                feed = public.BinancePublicFeed(getter=getter)
+                elapsed = 10
+                with self.assertRaises(public.BinanceRateLimitError):
+                    feed._now()
+                wall.return_value += 3600
+                elapsed = 129
+                with self.assertRaises(public.BinanceRateLimitError):
+                    feed._now()
+                elapsed = 131
+                self.assertEqual(feed._now(), NOW+121000)
+                self.assertEqual(getter.call_count, 2)
+
     def test_cooldown_expires_without_restarting_and_resets_on_success(self):
         getter = unittest.mock.Mock(side_effect=[self.error(429, {}, '10'), {'serverTime': NOW+10001},
                                                   self.error(429, {})])
         with patch.object(public.time, 'time', return_value=NOW/1000), \
-                patch.object(public.time, 'monotonic', return_value=10):
+                patch.object(public, 'elapsed_seconds', return_value=10):
             feed = public.BinancePublicFeed(getter=getter)
             with self.assertRaises(public.BinanceRateLimitError):
                 feed._get('/fapi/v1/time')
         with patch.object(public.time, 'time', return_value=(NOW+10001)/1000), \
-                patch.object(public.time, 'monotonic', return_value=20.001):
+                patch.object(public, 'elapsed_seconds', return_value=20.001):
             self.assertEqual(feed._get('/fapi/v1/time'), {'serverTime': NOW+10001})
         with patch.object(public.time, 'time', return_value=(NOW+10002)/1000), \
-                patch.object(public.time, 'monotonic', return_value=20.002):
+                patch.object(public, 'elapsed_seconds', return_value=20.002):
             with self.assertRaises(public.BinanceRateLimitError) as third:
                 feed._get('/fapi/v1/time')
         self.assertEqual(third.exception.retry_at_ms, NOW+10002+60000)
@@ -227,12 +271,12 @@ class BinanceBackoffTests(unittest.TestCase):
     def test_429_default_backoff_increases_after_repeated_limits(self):
         getter = unittest.mock.Mock(side_effect=[self.error(429, {}), self.error(429, {})])
         with patch.object(public.time, 'time', return_value=NOW/1000), \
-                patch.object(public.time, 'monotonic', return_value=10):
+                patch.object(public, 'elapsed_seconds', return_value=10):
             feed = public.BinancePublicFeed(getter=getter)
             with self.assertRaises(public.BinanceRateLimitError) as first:
                 feed._get('/fapi/v1/time')
         with patch.object(public.time, 'time', return_value=(NOW+60001)/1000), \
-                patch.object(public.time, 'monotonic', return_value=70.001):
+                patch.object(public, 'elapsed_seconds', return_value=70.001):
             with self.assertRaises(public.BinanceRateLimitError) as second:
                 feed._get('/fapi/v1/time')
         self.assertGreater(second.exception.retry_at_ms-(NOW+60001),

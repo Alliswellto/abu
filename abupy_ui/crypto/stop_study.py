@@ -90,7 +90,8 @@ class Audit:
                     recovery=int(times[low+1+recovery[0]]) if low and len(recovery) else None)
 
 
-def simulate(market, book, case, policy, *, entry_levels=None, order_policy=None, entry_model=None):
+def simulate(market, book, case, policy, *, entry_levels=None, order_policy=None, entry_model=None,
+             costs=None):
     if policy in CONFIRM:
         settings, risk = ex.Management(reinvest=True, stop_mode=policy), None
     else:
@@ -102,7 +103,7 @@ def simulate(market, book, case, policy, *, entry_levels=None, order_policy=None
                       risk=risk, management=settings, by_side={("ETH", "short"): (72*60, settings)},
                       after_loss_risk=D(".03") if policy in FOLLOWUP else None,
                       trace=audit.observe, entry_levels=entry_levels, order_policy=order_policy,
-                      entry_model=entry_model)
+                      entry_model=entry_model, costs=costs)
     except ex.MissingMark as exc:
         return dict(unavailable=str(exc))
     path = audit.drawdown()

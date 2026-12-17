@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>ETH 永续 · 实时模拟对照 | ABU</title>
+<style>
+:root{--line:#dce4ea;--muted:#5b6c7d;--teal:#087563;--ink:#142c41;--red:#b6343f}
+*{box-sizing:border-box}
+body{margin:0;background:#f2f5f7;color:var(--ink);font:14px/1.6 system-ui,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1220px;padding:0 26px 36px;margin:auto}
+nav,.row,.tools,.title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+nav,.row{justify-content:space-between}
+nav{min-height:60px}
+.title{gap:16px}
+h1,h2,h3,p{margin:0}
+h1{font-size:25px;font-weight:650}h2{font-size:18px}h3{font-size:16px}
+small,footer,.hint,.tools{font-size:13px;color:var(--muted)}
+a{color:var(--muted);text-decoration:none}a:hover{text-decoration:underline}
+svg{vertical-align:middle}
+.brand{font-weight:750;letter-spacing:.08em}
+.brand svg{margin-right:7px}
+.label{font-size:12px;font-weight:550;border-radius:5px;padding:3px 7px;background:#e1f2ed;color:var(--teal)}
+#health:before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:7px;vertical-align:2px}
+#health[data-state=wait]{background:#fff0d6;color:#8b4d0a}
+#alert{padding:10px 16px;margin-top:12px;border-radius:8px;color:#84440c;background:#fff1da;overflow-wrap:anywhere}
+#alert:empty{display:none}
+.panel,article{border:1px solid var(--line);border-radius:15px;background:#fff;overflow:hidden}
+.panel{margin-top:12px}
+#tape{display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr;color:#e9f5fa;background:linear-gradient(110deg,#112940,#15434c);padding:17px 0;align-items:center}
+#tape>div{padding:0 22px}
+#tape>div+div{border-left:1px solid #ffffff24}
+#tape small{color:#b4cad3;display:block}
+#tape strong{display:block;font-size:23px;font-weight:550}
+#tape>div:first-child strong{color:#80ebcc;font-size:30px}
+#tape .spread{font-size:15px;line-height:1.8}#tape .spread span{display:inline-block;width:40px;color:#b4cad3;font-size:13px;font-weight:500}
+#quality{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:15px 22px;gap:15px}
+#quality div{overflow-wrap:anywhere}
+#quality b{display:block;margin-bottom:3px}
+section{margin-top:24px}
+#accounts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:13px;margin:11px 0 8px}
+article{padding:17px 18px;overflow-wrap:anywhere;position:relative}
+article .row{gap:4px}
+article p.hint{margin-top:5px}
+.tag{color:#37526d;background:#e9f0f6}
+.balance{margin:15px 0 5px}
+.balance strong{display:block;font-size:27px;font-weight:640;line-height:1.35}
+.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin-top:14px;border-top:1px solid var(--line);padding:12px 0}
+.metrics small{display:block}
+.metrics b{font-size:15px;font-weight:570}
+.position{background:#f2f6f9;border-radius:9px;padding:11px 12px;margin:3px 0 9px}
+.position b{margin-right:9px}
+.position small{display:block;margin-top:5px}
+.up{color:var(--teal)}.down{color:var(--red)}
+select{padding:6px 10px;color:var(--ink);font:inherit;border:1px solid #c7d4dd;border-radius:7px;background:white;max-width:240px;cursor:pointer}
+#costs:empty{display:none}
+#costs{padding:12px 18px}
+#costs .metrics{grid-template-columns:repeat(6,minmax(0,1fr));margin-top:7px;border:0;padding:0;overflow-wrap:anywhere}
+#history{margin-top:10px}
+.empty{text-align:center;padding:27px 12px}
+.empty strong{display:block;margin-bottom:5px}
+details+details{border-top:1px solid var(--line)}
+summary{display:grid;grid-template-columns:1.5fr 1.2fr .8fr 1fr 1fr;list-style:none;gap:8px;align-items:center;cursor:pointer;padding:13px 20px;overflow-wrap:anywhere}
+summary::-webkit-details-marker{display:none}
+summary strong{text-align:right}
+summary b:before{content:'＋';color:var(--teal);margin-right:8px}
+details[open] summary b:before{content:'−'}
+details[open],summary:hover{background:#f7fafc}
+.detail{padding:0 20px 16px;overflow-wrap:anywhere}
+.detail p{margin-bottom:4px}
+footer{margin-top:19px}
+footer p+p{margin-top:5px}
+:focus-visible{outline:2px solid #058877;outline-offset:-2px}
+@media(min-width:941px){
+  #accounts:has(article:nth-child(5)){grid-template-columns:repeat(12,minmax(0,1fr))}
+  #accounts:has(article:nth-child(5)) article{grid-column:span 4}
+  #accounts:has(article:nth-child(5):last-child) article:nth-child(-n+2),
+  #accounts:has(article:nth-child(7):last-child) article:nth-child(n+4){grid-column:span 6}
+}
+@media(min-width:1111px){
+  #accounts:has(article:nth-child(7):last-child) article:nth-child(n+4){grid-column:span 3}
+}
+@media(min-width:611px) and (max-width:940px){
+  #accounts article:last-child:nth-child(odd){grid-column:1/-1}
+  #accounts:has(article:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:870px){
+  #tape{grid-template-columns:1fr 1fr;row-gap:13px}
+  #tape>div:nth-child(3){border:0}
+  #quality{grid-template-columns:1fr;gap:8px}
+  #costs .metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #quality b{display:inline;margin-right:8px}
+}
+@media(max-width:610px){
+  main{padding:0 13px 27px}nav{min-height:52px}
+  h1{font-size:21px}.title{gap:8px}
+  #tape>div{padding:0 13px}
+  #tape strong{font-size:19px}#tape>div:first-child strong{font-size:25px}
+  #quality{padding:12px 13px}.hint,small,.tools{font-size:12px}
+  #accounts{grid-template-columns:1fr}
+  #costs .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  summary{grid-template-columns:1.3fr 1fr 1fr;font-size:13px;padding:10px 13px}
+  summary strong{grid-row:1;grid-column:3}
+  summary small{grid-column:span 2}
+  .detail{padding:0 13px 13px}
+}
+</style>
+<main>
+  <nav>
+    <span class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="#12344b"/><path d="m5 17 5-8 5 8 6-10" fill="none" stroke="#78e6c8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>ABU</span>
+    <div class="tools"><a href="/">原模拟账户 ↗</a><span id="health" class="label" data-state="wait">连接中</span></div>
+  </nav>
+  <header class="row">
+    <div class="title"><h1>ETH 永续 · 实时模拟对照</h1><span class="label">仅模拟</span></div>
+    <small id="clock"></small>
+  </header>
+  <p id="alert" role="status"></p>
+  <div class="panel">
+    <div id="tape">等待报价</div>
+    <div id="quality"></div>
+  </div>
+
+  <section>
+    <div class="row"><h2>账户对照</h2><small>各自 700 U 起步　·　逐仓 10×　·　初始保证金上限 25%</small></div>
+    <div id="accounts"></div>
+    <p class="hint">D 为开仓参考价的 0.9% 与 3 倍 15 分钟 ATR 中的较大值。权益包含持仓浮盈亏。差额按各账户累计净额计算。单均净额和中位数仅统计已平仓交易，一笔交易分批止盈仍按一笔计算。费差单净额已计入账户，单独统计时不含错过其他交易的影响。账户彼此独立，收益不能相加。</p>
+  </section>
+
+  <section>
+    <div class="row">
+      <h2>最近平仓</h2>
+      <select id="filter" aria-label="筛选账户" autocomplete="off"><option value="">全部账户</option></select>
+    </div>
+    <div id="costs" class="panel"></div>
+    <div id="history" class="panel"></div>
+    <p class="hint">选择单个账户查看全部平仓成本。明细最多显示最近 30 笔，展开查看入场依据、分批成交和费用。时间均为北京时间。</p>
+  </section>
+  <footer>
+    <p id="limit"></p>
+    <p id="session"></p>
+  </footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const valid=Number.isFinite;
+const esc=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const fmt=(value,digits=2,signed=false)=>valid(value)?
+  (signed&&value>0?'+':'')+value.toLocaleString('en-US',{minimumFractionDigits:digits,maximumFractionDigits:digits}):'—';
+const gain=value=>'<span class="'+(value>0?'up':value<0?'down':'')+'">'+fmt(value,2,true)+' U</span>';
+const when=stamp=>valid(stamp)&&stamp>0&&stamp<8.64e15-28800000?
+  new Date(stamp+28800000).toISOString().slice(0,19).replace('T',' '):'—';
+const direction=side=>side==='long'?'做多':side==='short'?'做空':'—';
+const paused=text=>/暂停|限流|中断|失败|过期|异常/.test(text||'');
+const tradeSide=t=>(t.detail?.carry===true?'费差补单 · ':'')+direction(t.direction);
+const reason=event=>esc(event.detail?.reason||'尚无信号说明');
+const metric=(name,content)=>'<div><small>'+name+'</small><b>'+content+'</b></div>';
+const exits=new Map([['floor','余仓保护'],['stop','止损'],['timeout','到期'],['liquidation','模拟强平'],['target','止盈']]);
+let snapshot,disconnected=false,loading=false,keys='',previousHistory='',lastCards='';
+function positionHTML(a,now){
+  const p=a.position;
+  const unrealized=valid(a.equity)&&valid(a.walletBalance)?a.equity-a.walletBalance:null;
+  if(p) return '<b>'+tradeSide(p)+' '+fmt(p.quantity,3)+' ETH</b>'+(p.protectFrom?'已减仓，下一分钟启用保护':p.protectedAt?'余仓保护中':'持仓中')+
+    '<small>开仓 '+fmt(p.entryPrice)+'　止损 '+fmt(p.stopPrice)+'　首个目标 '+fmt(p.target)+'</small>'+
+    '<small>持仓浮盈亏 '+gain(unrealized)+'　保证金 '+fmt(a.margin)+' U</small>'+
+    '<small>风险预算 '+(valid(p.riskLimit)?fmt(p.riskLimit*100)+'%':'—')+'　到期 '+when(p.holdUntil)+'</small>'+
+    '<small>开仓时间 '+when(p.entryTime)+'</small><small>'+reason(p)+'</small>';
+  const events=(a.pending||[]).filter(t=>t.validUntil>now);
+  if(events.length) return '<b>等待触价</b>'+events.map(t=>'<small>'+tradeSide(t)+'　触发价 '+fmt(t.level)+
+    '　有效至 '+when(t.validUntil).slice(-8)+'</small><small>'+reason(t)+'</small>').join('');
+  return '<b>空仓</b><small>'+esc(a.pending?.length?'触发时限已过，等待新信号':a.status||'等待符合条件的新信号')+'</small>';
+}
+function accountEntries(accounts){
+  const primary=['combined','runner','carry'];
+  const entries=Object.entries(accounts);
+  if(!primary.every(id=>Object.hasOwn(accounts,id)))return entries;
+  return primary.map(id=>[id,accounts[id]]).concat(entries.filter(([id])=>!primary.includes(id)));
+}
+function closedStats(trades){
+  const net=trades.map(t=>t.netPnl);
+  if(!net.length||!net.every(valid))return null;
+  net.sort((a,b)=>a-b);
+  const half=Math.floor(net.length/2);
+  return {
+    mean:net.reduce((sum,n)=>sum+n,0)/net.length,
+    median:net.length%2?net[half]:(net[half-1]+net[half])/2,
+    winRate:100*net.filter(n=>n>0).length/net.length
+  };
+}
+function accountHTML(id,a,now){
+  const core=id==='mid',carry=id==='carry',compareCombined=carry||id==='runner';
+  const base=compareCombined?snapshot.accounts.combined:snapshot.accounts.mid;
+  const delta=valid(a.net)&&valid(base?.net)?a.net-base.net:null;
+  const comparison=(compareCombined?'较三项合用':'较对照')+(base&&base.startedAt!==a.startedAt?'（非同期）':'');
+  const trades=a.trades||[],stats=closedStats(trades);
+  const extras=carry?trades.filter(t=>t.detail?.carry===true):[];
+  const extraNet=extras.every(t=>valid(t.netPnl))?extras.reduce((sum,t)=>sum+t.netPnl,0):null;
+  return '<article><div class="row"><h3>'+esc(a.label||id)+'</h3>'+
+    '<span class="label '+(core?'':'tag')+'">'+(core?'对照':'试验')+'</span></div>'+
+    '<p class="hint">'+esc(a.description)+'</p>'+
+    '<div class="balance"><small>模拟权益 · U</small><strong>'+fmt(a.equity)+'</strong></div>'+
+    '<div class="row"><span>净额 '+gain(a.net)+'</span><small>'+fmt(a.returnPct,2,true)+'%</small></div>'+
+    '<div class="metrics">'+
+      metric(core?'起始资金':comparison,core?fmt(a.initialCapital)+' U':gain(delta))+
+      metric('最大回撤',fmt(a.maxDrawdownPct)+'%')+
+      metric('信号 / 已平仓',fmt(a.signalCount,0)+' / '+trades.length)+
+      metric('平仓胜率',stats?fmt(stats.winRate,1)+'%':'—')+
+      metric('已平单均净额',stats?gain(stats.mean):'—')+metric('已平单笔中位数',stats?gain(stats.median):'—')+
+      metric('手续费',fmt(a.fees)+' U')+metric('资金费净额',gain(a.funding))+
+      (carry?metric('费差单已平',extras.length+' 笔')+metric('费差单净额',gain(extraNet)):'')+
+    '</div><div class="position">'+positionHTML(a,now)+
+      (carry?'<small>费差检查 · '+esc(disconnected?'等待重新连接':snapshot.carryStatus||'等待更新')+'</small>':'')+
+    '</div><small>开始于 '+when(a.startedAt)+'</small></article>';
+}
+function tradeCosts({pricePnl,slippage,fees,funding,netPnl}){
+  if(![pricePnl,slippage,fees,funding,netPnl].every(valid)||fees<0||slippage<0||
+    Math.abs(pricePnl-fees+funding-netPnl)>1e-8)return null;
+  // Fill prices already include adverse slippage and tick rounding.
+  return {gross:pricePnl+slippage,slippage,fees,funding,netPnl};
+}
+function closedCostsHTML(trades){
+  if(!trades?.length)return '';
+  const rows=trades.map(tradeCosts);
+  if(rows.includes(null))return '<small>平仓成本数据缺失或不符，暂不汇总。</small>';
+  const sum=key=>rows.reduce((total,row)=>total+row[key],0);
+  const flipped=rows.filter(row=>row.gross>0&&row.netPnl<0).length;
+  return '<small>全部已平仓 '+rows.length+' 笔 · 毛价差未扣手续费、滑点与取整，资金费另计。</small>'+
+    '<div class="metrics">'+metric('毛价差',gain(sum('gross')))+metric('手续费',fmt(sum('fees'))+' U')+
+    metric('滑点与取整',fmt(sum('slippage'))+' U')+metric('资金费净额',gain(sum('funding')))+
+    metric('模拟净额',gain(sum('netPnl')))+metric('毛利转净亏',flipped+' 笔')+'</div>';
+}
+function tradeHTML({label,t}){
+  const costs=tradeCosts(t);
+  const cuts=(t.reductions||[]).map(c=>'<p class="hint">减仓 '+when(c.time)+'　'+fmt(c.quantity,3)+' ETH　成交价 '+fmt(c.price)+'</p>').join('');
+  return '<details><summary><b>'+esc(label)+'</b><small>'+when(t.exitTime)+'</small>'+
+    '<span>'+tradeSide(t)+'</span><span>'+esc(exits.get(t.exitReason)||t.exitReason||'已平仓')+'</span>'+
+    '<strong>'+gain(t.netPnl)+'</strong></summary><div class="detail"><p>'+reason(t)+'</p>'+
+    '<p class="hint">入场 '+when(t.entryTime)+'　初始数量 '+fmt(t.initialQuantity,3)+' ETH　开仓价 '+fmt(t.entryPrice)+
+    '　初始止损 '+fmt(t.initialStop)+'　首个目标 '+fmt(t.target)+'</p>'+cuts+
+    '<p class="hint">平仓价 '+fmt(t.exitPrice)+'　'+
+    (costs?'毛价差 '+gain(costs.gross)+'　滑点与取整 '+fmt(costs.slippage)+' U':'成本拆分待核对')+
+    '　手续费 '+fmt(t.fees>=0?t.fees:null)+' U　资金费净额 '+gain(t.funding)+'</p></div></details>';
+}
+function renderHistory(){
+  if(!snapshot)return;
+  const selected=$('filter').value;
+  $('costs').innerHTML=selected?closedCostsHTML(snapshot.accounts[selected]?.trades):'';
+  const rows=Object.entries(snapshot.accounts).filter(([id])=>!selected||selected===id)
+    .flatMap(([id,a])=>(a.trades||[]).slice(-30).map(t=>({label:a.label||id,t})))
+    .sort((a,b)=>b.t.exitTime-a.t.exitTime).slice(0,30);
+  const html=rows.map(tradeHTML).join('')||
+    '<div class="empty"><strong>暂无平仓记录</strong><small>模拟交易平仓后，这里会显示每笔结果和信号依据。</small></div>';
+  if(html!==previousHistory){$('history').innerHTML=html;previousHistory=html;}
+}
+$('filter').onchange=renderHistory;
+function tape(s,fresh){
+  const eth=fresh?s.quotes.ETH:{},btc=fresh?s.quotes.BTC:{};
+  const item=(name,price)=>'<div><small>'+name+'</small><strong>'+fmt(price)+'</strong></div>';
+  $('tape').innerHTML=item('ETH / USDT · 中间价',eth.price)+
+    '<div><strong class="spread"><span>买一</span>'+fmt(eth.bid)+'</strong>'+
+    '<strong class="spread"><span>卖一</span>'+fmt(eth.ask)+'</strong></div>'+
+    item('ETH 标记价',eth.mark)+item('BTC / USDT · 方向参照',btc.price);
+}
+function refresh(){
+  const now=Date.now(),s=snapshot;
+  const warnings=[];
+  if(disconnected) warnings.push('服务连接中断，正在重试。');
+  if(!s){$('alert').textContent=warnings.join('');$('health').textContent=disconnected?'已断开':'连接中';return;}
+  const quotes=[s.quotes?.ETH,s.quotes?.BTC];
+  const times=[s.lastMarketAt,...quotes.flatMap(q=>[q?.ts,q?.bookTs,q?.markTs].filter(valid))];
+  const hasQuote=quotes.every(q=>valid(q?.price)&&q.price>0)&&s.lastMarketAt>0;
+  const age=now-Math.min(...times);
+  if(valid(s.apiRetryAt)&&s.apiRetryAt>0&&when(s.apiRetryAt)!=='—'){
+    warnings.push(s.apiRetryAt>now?'行情采样暂停。币安限流，最早于北京时间 '+when(s.apiRetryAt)+' 重试。':
+      '限流等待时间已到，正在等待新报价。');
+  }else if(paused(s.marketStatus)) warnings.push('行情采样暂停。');
+  else if(!hasQuote) warnings.push('等待完整的 ETH 和 BTC 行情。');
+  else if(age>25000) warnings.push('行情已超过 25 秒未更新。');
+  else if(Math.max(...times)>now+5000) warnings.push('行情时间异常，请核对本机时钟。');
+  const fresh=warnings.length===0;
+  if(!fresh) warnings.push('账户显示最近一次估值。');
+  if(paused(s.signalStatus)) warnings.push('信号检查暂停。');
+  else if(!s.signalBoundary) warnings.push('等待首轮信号检查。');
+  else if(now-s.signalBoundary>360000) warnings.push('信号检查已超过 6 分钟未更新。');
+  if(paused(s.fundingStatus)||/待补记/.test(s.fundingStatus)) warnings.push('资金费未完成核对，净额可能变化。');
+  $('alert').textContent=warnings.join(' ');
+  $('health').dataset.state=warnings.length?'wait':'ready';
+  $('health').textContent=disconnected?'已断开':fresh?'报价已连接':'等待行情';
+  $('clock').textContent=(s.venue||'')+'　采样 '+(s.lastMarketAt?when(s.lastMarketAt):'—')+
+    (fresh?' · '+Math.max(0,Math.floor(age/1000))+' 秒前':'');
+  tape(s,fresh);
+  const html=accountEntries(s.accounts).map(([id,a])=>accountHTML(id,a,now)).join('');
+  if(lastCards!==html){$('accounts').innerHTML=html;lastCards=html;}
+}
+function render(s){
+  const entries=accountEntries(s.accounts);
+  const options=entries.map(([id,a])=>'<option value="'+esc(id)+'">'+esc(a.label||id)+'</option>').join('');
+  if(options!==keys){
+    const selected=$('filter').value;
+    $('filter').innerHTML='<option value="">全部账户</option>'+options;
+    $('filter').value=Object.hasOwn(s.accounts,selected)?selected:'';
+    keys=options;
+  }
+  const channel=(label,detail)=>'<div><b>'+label+'</b><small>'+esc(detail||'等待更新')+'</small></div>';
+  $('quality').innerHTML=channel('行情采样 · '+fmt(s.samplingSeconds,0)+' 秒',s.marketStatus)+
+    channel('5 分钟收盘检查 · '+fmt(s.checks,0)+' 次',s.signalStatus)+channel('资金费',s.fundingStatus);
+  $('limit').textContent=s.limitation||'按采样报价撮合，采样间和离线期间的触价可能遗漏。';
+  $('session').textContent='本次服务启动 '+when(s.startedProcessAt)+'　·　最近检查收盘线 '+when(s.signalBoundary)+'　·　页面每 5 秒刷新';
+  renderHistory();
+}
+function validAccount(a){
+  return valid(a?.equity)&&Array.isArray(a.pending)&&a.pending.every(t=>valid(t?.validUntil))&&
+    Array.isArray(a.trades)&&a.trades.every(t=>valid(t?.exitTime)&&
+      (t.reductions==null||Array.isArray(t.reductions)&&t.reductions.every(c=>valid(c?.time))));
+}
+async function update(){
+  if(loading)return;
+  loading=true;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),4500);
+  try{
+    const response=await fetch('api/status',{cache:'no-store',signal:controller.signal});
+    if(!response.ok)throw Error('status');
+    const data=await response.json();
+    if(!data?.accounts?.mid||!Object.values(data.accounts).every(validAccount))throw Error('accounts');
+    snapshot=data;disconnected=false;
+    render(snapshot);
+  }catch{
+    disconnected=true;
+    $('quality').innerHTML='';
+  }finally{
+    clearTimeout(timer);loading=false;refresh();
+  }
+}
+update();setInterval(update,5000);setInterval(refresh,1000);
+</script>
+</html>
