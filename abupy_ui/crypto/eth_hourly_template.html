@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ETH 永续 · 交易频率与入场复盘</title>
+<style>
+:root{--ink:#17314a;--dim:#52697b;--line:#dae3e9;--accent:#225cbc;--soft:#edf4ff;--green:#00745b;--red:#b33e30}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:#f3f6f8;font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1180px;margin:auto;padding:28px 22px}
+h1,h2,p{margin:0}h1{font-size:27px}h2{font-size:18px}header{padding:0 2px}
+.brand{color:var(--accent);font-size:12px;font-weight:650;letter-spacing:.11em}
+section{margin-top:16px;padding:18px 20px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.row,.tools{display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap}.row{justify-content:space-between}
+.tools{gap:6px}select,button{font:inherit;border:1px solid #c6d4df;border-radius:7px;color:inherit;background:white;padding:6px 10px;max-width:100%;cursor:pointer}
+button:disabled{opacity:.42;cursor:default}button:enabled:hover{background:var(--soft)}
+small,.hint,footer{font-size:13px;color:var(--dim);font-weight:400}
+.hint,footer{margin-top:9px}footer{padding:5px 2px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+.grid>div{padding:8px 12px;border-radius:8px;background:#f4f7fa}
+.grid b{display:block;font-size:22px;font-weight:620}
+#funnel>div:last-child{color:#174f9a;background:var(--soft)}
+.scroll{overflow:auto;margin-top:12px;overscroll-behavior:contain}
+table{border-spacing:0;width:100%;font-size:13px;text-align:right;white-space:nowrap}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line)}
+th{font-weight:550;color:var(--dim);background:#f1f5f8;position:sticky;top:0;z-index:1}
+th:first-child,td:first-child{position:sticky;left:0;text-align:left}
+th:first-child{z-index:2}td:first-child{background:white}
+tr.highlight td{background:var(--soft)}tbody tr:hover td{background:#f4f9ff}
+.up{color:var(--green)}.down{color:var(--red)}
+#reason,#delta{margin-top:12px;background:var(--soft);border-left:3px solid var(--accent);padding:10px 14px;overflow-wrap:anywhere}
+#trade{width:min(320px,100%)}#detail b{font-size:16px}
+#chart svg{display:block;width:100%;min-width:680px}
+#monthview{max-height:320px}
+.bar{width:165px}.bar div{background:linear-gradient(90deg,transparent 49.5%,#b3c5d4 49.5% 50.5%,transparent 50.5%);padding-block:2px}
+.bar i{display:block;height:9px;background:currentColor;border-radius:2px}
+@media(max-width:720px){main{padding:15px 10px}section{padding:13px}h1{font-size:23px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.grid>div{padding:7px 9px}.grid b{font-size:19px}.tools{width:100%}#trade{flex-basis:100%}select,button{font-size:13px}}
+</style>
+<main>
+<header>
+  <div class="row"><span class="brand">ABU　/　ETHUSDT 永续</span><small id="period"></small></div>
+  <h1>交易频率与入场复盘</h1>
+  <p class="hint">历史回测 · 各方案独立从 700 U 开始，10 倍逐仓，开仓保证金上限为权益的 25%。所有时间按 UTC 展示。</p>
+</header>
+<section>
+  <h2 id="headline"></h2>
+  <div class="grid" id="funnel"></div>
+  <p class="hint" id="why"></p>
+  <p class="hint" id="touch"></p>
+</section>
+<section>
+  <div class="row"><h2>各方案的开仓频率和净收益</h2>
+    <select id="scenario" aria-label="成交条件" autocomplete="off">
+      <option value="base">正常成交</option><option value="allShock">综合压力</option>
+    </select>
+  </div>
+  <p id="delta" aria-live="polite"></p>
+  <div id="compare" class="scroll" aria-live="polite"></div>
+  <p class="hint" id="condition"></p>
+  <p class="hint">小时分档只在整点判断，按信号强弱分配 1.5% 或 3% 风险。等突破组最多再等一小时。两组 4 小时止损对照沿用旧入场，限仓组限制收紧止损后增加的合约数量。</p>
+  <small>天数除以成交笔数得到平均频率，包含空仓日。去前五为扣除最大五笔盈利后的原账本净额，未重新计算后续仓量。</small>
+</section>
+<section>
+  <h2>哪些日期换了交易机会？ <small>正常成交</small></h2>
+  <div class="grid" id="overlap"></div>
+  <p class="hint">只按 UTC 开仓日对照。同日交易的方向、时刻和仓位可以不同。各组独立复投，独有日期的净额不能直接当作补单收益。</p>
+</section>
+<section>
+  <div class="row"><h2 id="detailTitle"></h2>
+    <div class="tools">
+      <select id="trade" aria-label="选择交易" autocomplete="off"></select>
+      <button id="prev">上一笔</button><button id="next">下一笔</button>
+    </div>
+  </div>
+  <div id="detail" class="grid" aria-live="polite"></div>
+  <p id="reason"></p>
+  <p class="hint" id="caption"></p>
+  <div class="scroll" id="chart"></div>
+</section>
+<section>
+  <div class="row"><h2>按月复盘 <small>正常成交</small></h2><select id="plan" aria-label="按月查看方案" autocomplete="off"></select></div>
+  <div class="scroll" id="monthview"><div id="months"></div></div>
+  <p class="hint">* 未覆盖整月。月净额包括跨月持仓的估值变化，开仓数按入场月份统计。</p>
+</section>
+<footer>本页仅用于离线复盘，不连接实盘。多次尝试使用了相同的历史行情，存在选择偏差。历史表现无法保证未来收益。</footer>
+</main>
+<script>
+const data=__DATA__;
+const get=id=>document.getElementById(id);
+const valid=Number.isFinite;
+const fmt=(v,d=2)=>valid(v)?v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}):'—';
+const sign=v=>v>0?'up':v<0?'down':'';
+const amount=v=>'<strong class="'+sign(v)+'">'+(v>0?'+':'')+fmt(v)+'</strong>';
+const esc=v=>String(v).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const utc=t=>new Date(t).toISOString().slice(0,16).replace('T',' ');
+const side=t=>t.direction==='long'?'做多':'做空';
+const tile=(label,value,note='')=>'<div><small>'+label+'</small><b>'+value+'</b>'+(note?'<small>'+note+'</small>':'')+'</div>';
+const table=(headers,rows)=>'<table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table>';
+const {days,funnel:f,labels,results,examples}=data;
+const names=Object.keys(labels);
+const opened=t=>Math.floor(t.entry/86400000);
+const previous=data.runnerEntries||[];
+const oldDays=new Set(previous.map(opened)),newDays=new Set(examples.map(opened));
+const common=examples.filter(t=>oldDays.has(opened(t)));
+function grouped(label,rows){
+  return tile(label,new Set(rows.map(opened)).size+' 天',amount(rows.reduce((a,t)=>a+t.net,0))+' U');
+}
+if(data.runnerEntries)get('overlap').innerHTML=
+  grouped('同日 · 小时分档',common)+grouped('同日 · 突破留仓',previous.filter(t=>newDays.has(opened(t))))+
+  grouped('小时分档独有',examples.filter(t=>!oldDays.has(opened(t))))+
+  grouped('突破留仓独有',previous.filter(t=>!newDays.has(opened(t))));
+
+get('period').textContent=data.start+' 至 '+data.end;
+get('headline').textContent=labels.runner+'为什么'+(results.runner.base.n?'平均 '+fmt(days/results.runner.base.n)+' 天开一笔':'没有开仓')+'？';
+get('funnel').innerHTML=tile('回测天数',days)+tile('有候选信号的天数',f.days)+tile('至少触价一次的天数',f.hitDays)+tile('实际开仓天数',f.activeDays);
+get('why').textContent=(days-f.days)+' 天没有信号，'+(f.days-f.hitDays)+' 天有信号但未触价，'+(f.hitDays-f.activeDays)+' 天触价后没有开新仓。';
+get('touch').textContent=f.signals+' 个候选中，'+(f.signals-f.hits)+' 个在五分钟内未触价。其余 '+f.hits+' 个触价信号中，'+f.busy+' 个遇到已有持仓，'+f.cooldown+' 个遇到冷却，最终开仓 '+results.runner.base.n+' 笔。';
+function compare(){
+  const key=get('scenario').value,base=key==='base';
+  const a=results.runner[key],b=results.scaled[key];
+  const diff=(v,d=2)=>(v>0?'+':'')+fmt(v,d);
+  get('delta').textContent=labels.scaled+' 相较于 '+labels.runner+'，开仓数变化 '+diff(b.n-a.n,0)+
+    ' 笔，净额变化 '+diff(b.net-a.net)+' U，最大回撤变化 '+diff(b.dd-a.dd)+' 个百分点。';
+  const headers=['方案','开仓数','平均天 / 笔',...(base?['活跃天数','毛价差 U','成本 U']:[]),'净额 U','最大回撤',...(base?['去前五 U']:[])];
+  get('compare').innerHTML=table(headers,names.map(k=>{
+    const r=results[k][key];
+    const row=[esc(labels[k]),r.n,r.n?fmt(days/r.n):'—',...(base?[r.activeDays,fmt(r.gross),fmt(r.costs)]:[]),
+      amount(r.net),fmt(r.dd)+'%',...(base?[amount(r.w5)]:[])];
+    return '<tr class="'+(k==='scaled'?'highlight':'')+'">'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>';
+  }));
+  get('condition').textContent=base?'成本含手续费、滑点与取整及净资金成本。毛价差减去成本得到净额。':
+    '压力回放将单边手续费提高至 0.15%，并延后成交。各方案使用各自的延迟规则。下方逐笔和月表仍为正常成交。';
+}
+function monthly(){
+  const rows=results[get('plan').value].base.months;
+  const max=Math.max(1,...rows.map(m=>Math.abs(m.net)));
+  get('months').innerHTML=table(['月份','开仓数','净额 U','亏损　｜　盈利','收益率','月内回撤'],rows.map(m=>{
+    const w=50*Math.abs(m.net)/max;
+    return '<tr><td>'+esc(m.month)+(m.complete?'':'*')+'</td><td>'+m.entries+'</td><td>'+amount(m.net)+'</td>'+
+      '<td class="bar '+sign(m.net)+'"><div><i style="width:'+w+'%;margin-left:'+(m.net<0?50-w:50)+'%"></i></div></td>'+
+      '<td>'+fmt(m.pct)+'%</td><td>'+fmt(m.dd)+'%</td></tr>';
+  }));
+}
+function chart(t,bars){
+  if(!bars.length)return '<small>暂无信号前已收盘的小时 K 线。</small>';
+  const extreme=valid(t.dailyEdge)?[t.dailyEdge]:[];
+  const lo=Math.min(t.stop,t.target,t.price,...extreme,...bars.map(b=>b[3]));
+  const hi=Math.max(t.stop,t.target,t.price,...extreme,...bars.map(b=>b[2]));
+  const step=800/bars.length,body=Math.min(17,step*.66);
+  const x=i=>18+step*(i+.5),y=p=>32+237*(hi-p)/(hi-lo||1);
+  let svg='<svg viewBox="0 0 1000 320" role="img" aria-label="信号前已收盘小时 K 线与入场、止损、首目标">';
+  for(let i=0;i<=4;i++){
+    const level=lo+(hi-lo)*i/4;
+    svg+='<path d="M18 '+y(level)+'H820" stroke="#e5ebef"/>';
+  }
+  bars.forEach(([time,o,h,l,c],i)=>{
+    const color=c>=o?'#007b62':'#bd5141';
+    const line=utc(time)+' UTC　开 '+fmt(o)+'　高 '+fmt(h)+'　低 '+fmt(l)+'　收 '+fmt(c);
+    svg+='<g fill="'+color+'"><title>'+line+'</title><path stroke="'+color+'" d="M'+x(i)+' '+y(h)+'V'+y(l)+'"/>'+
+      '<rect x="'+(x(i)-body/2)+'" y="'+y(Math.max(o,c))+'" width="'+body+'" height="'+Math.max(1,Math.abs(y(o)-y(c)))+'"/></g>';
+    if(i%Math.ceil(bars.length/5)===0)svg+='<text x="'+Math.max(x(i),74)+'" y="305" text-anchor="middle" font-size="15" fill="#52697b">'+utc(time).slice(5)+'</text>';
+  });
+  const levels=[['止损',t.stop,'#b33e30'],['入场',t.price,'#225cbc'],['首目标',t.target,'#00745b']];
+  if(extreme.length)levels.push([t.direction==='long'?'日高':'日低',t.dailyEdge,'#85561b']);
+  levels.sort((a,b)=>b[1]-a[1]);
+  let last=-20;
+  for(const [i,[label,price,color]] of levels.entries()){
+    const anchor=y(price),tag=Math.min(269-26*(levels.length-1-i),Math.max(last+26,anchor));
+    svg+='<path d="M18 '+anchor+'H816" stroke="'+color+'" stroke-width="1.5" stroke-dasharray="6 4"/>'+
+      '<path d="M816 '+anchor+'L838 '+tag+'" stroke="'+color+'"/><text x="846" y="'+(tag+5)+'" fill="'+color+'" font-size="16" font-weight="600">'+label+' '+fmt(price)+'</text>';
+    last=tag;
+  }
+  return svg+'</svg>';
+}
+function showTrade(i){
+  const t=examples[i];
+  get('prev').disabled=!t||i===0;
+  get('next').disabled=!t||i===examples.length-1;
+  if(!t){get('trade').disabled=true;get('reason').textContent='暂无成交。';return;}
+  get('trade').value=String(i);
+  get('detail').innerHTML=tile(side(t)+' · 信号',utc(t.signal))+
+    tile('入场 '+fmt(t.price),utc(t.entry))+tile('离场 '+fmt(t.exitPrice),utc(t.exit))+tile('单笔净额',amount(t.net)+' U');
+  get('reason').textContent=t.reason;
+  const bars=t.bars.filter(b=>b[0]+3600000<=Math.min(t.signal,t.entry));
+  get('caption').textContent=(oldDays.has(opened(t))?'与突破留仓同日开仓':'当日仅小时分档开仓')+'　·　信号前 '+bars.length+' 根已收盘小时 K 线 · 时间为开盘时刻，悬停可看开高低收。水平线标注入场、止损、首个止盈价和当时最近完整日线的高点或低点。';
+  get('chart').innerHTML=chart(t,bars);
+}
+get('scenario').value='base';
+get('scenario').onchange=compare;
+get('plan').innerHTML=names.map(k=>'<option value="'+esc(k)+'">'+esc(labels[k])+'</option>').join('');
+get('plan').value='scaled';
+get('plan').onchange=monthly;
+get('detailTitle').textContent=labels.scaled+' · 正常成交 '+examples.length+' 笔';
+get('trade').innerHTML=examples.map((t,i)=>'<option value="'+i+'">#'+(i+1)+'　'+utc(t.entry)+'　'+side(t)+'　'+fmt(t.net)+' U</option>').join('');
+get('trade').onchange=()=>showTrade(Number(get('trade').value));
+get('prev').onclick=()=>showTrade(Number(get('trade').value)-1);
+get('next').onclick=()=>showTrade(Number(get('trade').value)+1);
+compare();monthly();showTrade(0);
+</script>
+</html>

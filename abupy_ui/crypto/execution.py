@@ -109,7 +109,12 @@ def touches(market, orders, *, eth_first=False, allow_shorts=False):
                     hits.append((market.index(when), False, -event["score"],
                                  symbol != ("ETH" if eth_first else "BTC"), symbol, event))
                 continue
-            for i in range(market.index(t), market.index(min(t + FIVE, market.end))):
+            start, expiry = event.get("touchWindow", (t, t + FIVE))
+            if "touchWindow" in event and (
+                    not isinstance(start, int) or not isinstance(expiry, int)
+                    or start < t or start >= expiry or start % MINUTE or expiry % MINUTE):
+                raise ValueError("触价有效期需要对齐整分钟且晚于或等于信号时间。")
+            for i in range(market.index(start), market.index(min(expiry, market.end))):
                 if v[i] > 0 and (low[i] <= event["level"] if short else h[i] >= event["level"]):
                     intrabar = o[i] > event["level"] if short else o[i] < event["level"]
                     hits.append((i, intrabar, -event["score"],

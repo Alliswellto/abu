@@ -210,7 +210,7 @@ python3 -m abupy_ui.crypto.ensemble_study --external-dir /private/tmp/abu-um-arc
 
 [打开 ETH 实时模拟对照](http://127.0.0.1:8877/eth/)查看核心突破、三项合用、突破留仓、费差回踩、动态风险、突破后少减仓和急跌修复七份独立账本。每份从 700 U 起步，共用原币安后台的公开行情，只模拟 ETHUSDT 永续，BTC 仅作参照。每根 5 分钟线收盘检查一次，成交要等下一次有效报价，休眠或离线期间不会补单。交易台的「策略实验室」也提供入口。
 
-[ETH 交易成本与入场复盘](abupy_ui/crypto/reports/eth-cost-study.md) · [单笔净额、留仓和交易频率](abupy_ui/crypto/reports/eth-turnover-study.md) · [费差回踩与三项合用的对照](abupy_ui/crypto/reports/eth-carry-study.md) · [原五组历史复核与运行说明](abupy_ui/crypto/reports/eth-forward-study.md) · [急跌修复的独立检验](abupy_ui/crypto/reports/eth-regime-study.md)
+[ETH 小时线与开仓频率复盘](abupy_ui/crypto/reports/eth-hourly-study.md) · [ETH 交易成本与入场复盘](abupy_ui/crypto/reports/eth-cost-study.md) · [单笔净额、留仓和交易频率](abupy_ui/crypto/reports/eth-turnover-study.md) · [费差回踩与三项合用的对照](abupy_ui/crypto/reports/eth-carry-study.md) · [原五组历史复核与运行说明](abupy_ui/crypto/reports/eth-forward-study.md) · [急跌修复的独立检验](abupy_ui/crypto/reports/eth-regime-study.md)
 
 #### 币安 700 U 实时前向模拟
 

@@ -91,7 +91,7 @@ class Audit:
 
 
 def simulate(market, book, case, policy, *, entry_levels=None, order_policy=None, entry_model=None,
-             costs=None):
+             costs=None, track_flow=False):
     if policy in CONFIRM:
         settings, risk = ex.Management(reinvest=True, stop_mode=policy), None
     else:
@@ -103,13 +103,17 @@ def simulate(market, book, case, policy, *, entry_levels=None, order_policy=None
                       risk=risk, management=settings, by_side={("ETH", "short"): (72*60, settings)},
                       after_loss_risk=D(".03") if policy in FOLLOWUP else None,
                       trace=audit.observe, entry_levels=entry_levels, order_policy=order_policy,
-                      entry_model=entry_model, costs=costs)
+                      entry_model=entry_model, costs=costs,
+                      on_touch=audit.tracker.touch if track_flow else None)
     except ex.MissingMark as exc:
         return dict(unavailable=str(exc))
     path = audit.drawdown()
     if not math.isclose(path["pct"], r["dd"], abs_tol=1e-8):
         raise ValueError("峰谷回撤无法与逐笔权益曲线核对。")
-    stats = audit.tracker.finish(r)
+    stats = audit.tracker.finish(r, book if track_flow else None)
+    if track_flow:
+        r.update(funnel=stats["entryFlow"], activeDays=stats["activeDays"],
+                 exposurePct=stats["exposurePct"], longestFlatMinutes=stats["longestFlatMinutes"])
     for t, extra in zip(r["trades"], audit.extra):
         t.update(extra)
     for m in stats["months"]:
